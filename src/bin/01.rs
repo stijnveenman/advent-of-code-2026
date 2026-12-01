@@ -1,14 +1,35 @@
-use itertools::Itertools;
-
 advent_of_code::solution!(1);
 
-pub fn part_one(input: &str) -> Option<u64> {
-    let lines = dbg!(input.lines().collect_vec());
+pub fn part_one(input: &str) -> Option<usize> {
+    let mut counts = [0usize; 1000];
+    let mut maxis = [0, 0, 0];
 
-    None
+    input.lines().for_each(|l| {
+        let num = l.parse::<usize>().unwrap();
+
+        counts[num] += 1;
+
+        if counts[num] > counts[maxis[0]] && !maxis.contains(&num) {
+            maxis[0] = num;
+        }
+
+        if maxis[0] != num {
+            return;
+        }
+
+        if counts[maxis[0]] > counts[maxis[1]] {
+            maxis.swap(0, 1);
+        }
+
+        if counts[maxis[1]] > counts[maxis[2]] {
+            maxis.swap(1, 2);
+        }
+    });
+
+    Some(maxis.iter().product())
 }
 
-pub fn part_two(input: &str) -> Option<u64> {
+pub fn part_two(input: &str) -> Option<usize> {
     None
 }
 
