@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 advent_of_code::solution!(1);
 
 pub fn part_one(input: &str) -> Option<usize> {
@@ -30,7 +32,33 @@ pub fn part_one(input: &str) -> Option<usize> {
 }
 
 pub fn part_two(input: &str) -> Option<usize> {
-    None
+    let mut counts = [0usize; 1000];
+
+    input.lines().for_each(|l| {
+        let num = l.parse::<usize>().unwrap();
+        counts[num] += 1;
+    });
+
+    let mut min = BTreeSet::new();
+    for i in 0..counts.len() {
+        if counts[i] == 0 {
+            continue;
+        }
+
+        if min.len() < 3 {
+            if !min.contains(&i) {
+                min.insert(i);
+            }
+            continue;
+        }
+
+        if let Some(j) = min.iter().find(|j| counts[i] < counts[**j]).cloned() {
+            min.remove(&j);
+            min.insert(i);
+        }
+    }
+
+    Some(min.iter().product())
 }
 
 #[cfg(test)]
@@ -46,6 +74,6 @@ mod tests {
     #[test]
     fn test_part_two() {
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(result, Some(193050));
     }
 }
