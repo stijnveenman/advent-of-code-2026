@@ -21,15 +21,13 @@ pub fn part_one(input: &str) -> Option<usize> {
                     continue;
                 }
 
-                dbg!((x1, y1, y2));
-                for x2 in (x1 + 1)..lines.len() {
-                    dbg!(x2);
-                    let line2 = lines[x2];
+                let distance = y2 - y1;
 
-                    if line2[y1] == b'#' && line2[y2] == b'#' {
-                        dbg!((x1, x2, y1, y2));
-                        count += 1;
-                    }
+                if let Some(line2) = lines.get(x1 + distance)
+                    && line2[y1] == b'#'
+                    && line2[y2] == b'#'
+                {
+                    count += 1;
                 }
             }
         }
@@ -59,7 +57,7 @@ mod tests {
         assert_eq!(run_part_one(3), Some(1));
         assert_eq!(run_part_one(4), Some(1));
 
-        assert_eq!(run_part_one(5), Some(4));
+        assert_eq!(run_part_one(5), Some(2));
 
         assert_eq!(run_part_one(6), Some(5));
 
