@@ -37,7 +37,46 @@ pub fn part_one(input: &str) -> Option<usize> {
 }
 
 pub fn part_two(input: &str) -> Option<usize> {
-    None
+    println!("{input}");
+    let lines = input.lines().map(|l| l.as_bytes()).collect_vec();
+    let mut count = 0;
+
+    for y1 in 0..lines.len() {
+        let line = lines[y1];
+
+        for x1 in 0..line.len() {
+            // x1 + y1 = left top corner
+            if line[x1] != b'#' {
+                continue;
+            }
+
+            for y2 in (y1)..line.len() {
+                for x2 in (x1 + 1)..lines.len() {
+                    // x2 + y2 = right top corner
+                    if lines[y2][x2] != b'#' {
+                        continue;
+                    }
+
+                    let dx = x2 - x1;
+                    let dy = y2 - y1;
+
+                    if dy > x1 {
+                        continue;
+                    }
+
+                    if lines
+                        .get(y1 + dx)
+                        .is_some_and(|line| line.get(x1 - dy).is_some_and(|c| *c == b'#'))
+                    {
+                        println!("{:?} {:?}", (x1, y1), (x1 - dy, y1 + dx));
+                        count += 1;
+                    }
+                }
+            }
+        }
+    }
+
+    Some(count)
 }
 
 #[cfg(test)]
