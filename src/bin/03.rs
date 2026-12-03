@@ -50,6 +50,12 @@ mod tests {
         ))
     }
 
+    fn run_part_two(part: u8) -> Option<usize> {
+        part_two(&advent_of_code::template::read_file_part(
+            "examples", DAY, part,
+        ))
+    }
+
     #[test]
     fn test_part_one() {
         assert_eq!(run_part_one(1), Some(1));
@@ -66,7 +72,16 @@ mod tests {
 
     #[test]
     fn test_part_two() {
-        let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(run_part_two(8), Some(1));
+        assert_eq!(run_part_two(1), Some(1));
+        assert_eq!(run_part_two(9), Some(1));
+        assert_eq!(run_part_two(10), Some(1));
+
+        assert_eq!(run_part_two(11), Some(6));
+        assert_eq!(run_part_two(12), Some(6));
+
+        assert_eq!(run_part_two(13), Some(5));
+
+        assert_eq!(run_part_two(14), Some(196));
     }
 }
