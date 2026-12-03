@@ -36,8 +36,32 @@ pub fn part_one(input: &str) -> Option<usize> {
     Some(count)
 }
 
+fn calculate_points(
+    x1: usize,
+    y1: usize,
+    x2: usize,
+    y2: usize,
+) -> Option<((usize, usize), (usize, usize))> {
+    let dx = x2 - x1;
+    let dy = y2 - y1;
+
+    let x3 = x1.checked_sub(dy)?;
+    let y3 = y1.checked_add(dx)?;
+
+    let x4 = x2.checked_sub(dy)?;
+    let y4 = y2.checked_add(dx)?;
+
+    Some(((x3, y3), (x4, y4)))
+}
+
+fn is_tree(lines: &[&[u8]], x: usize, y: usize) -> bool {
+    lines
+        .get(y)
+        .is_some_and(|line| line.get(x).is_some_and(|c| *c == b'#'))
+}
+
 pub fn part_two(input: &str) -> Option<usize> {
-    println!("{input}");
+    // println!("{input}");
     let lines = input.lines().map(|l| l.as_bytes()).collect_vec();
     let mut count = 0;
 
@@ -50,25 +74,18 @@ pub fn part_two(input: &str) -> Option<usize> {
                 continue;
             }
 
-            for y2 in (y1)..line.len() {
-                for x2 in (x1 + 1)..lines.len() {
+            for y2 in (y1)..lines.len() {
+                for x2 in (x1 + 1)..line.len() {
                     // x2 + y2 = right top corner
                     if lines[y2][x2] != b'#' {
                         continue;
                     }
 
-                    let dx = x2 - x1;
-                    let dy = y2 - y1;
-
-                    if dy > x1 {
+                    let Some(((x3, y3), (x4, y4))) = calculate_points(x1, y1, x2, y2) else {
                         continue;
-                    }
+                    };
 
-                    if lines
-                        .get(y1 + dx)
-                        .is_some_and(|line| line.get(x1 - dy).is_some_and(|c| *c == b'#'))
-                    {
-                        println!("{:?} {:?}", (x1, y1), (x1 - dy, y1 + dx));
+                    if is_tree(&lines, x3, y3) && is_tree(&lines, x4, y4) {
                         count += 1;
                     }
                 }
