@@ -43,7 +43,22 @@ pub fn part_one(input: &str) -> Option<usize> {
 }
 
 pub fn part_two(input: &str) -> Option<usize> {
-    None
+    let mut result = 0;
+    let mut s = String::new();
+    let input = input.replace("\n", "");
+
+    for i in 1..=input.len() {
+        s.clear();
+        s.write_str(&input[0..i]).unwrap();
+
+        if validate_line(&mut s, &input) {
+            result += i;
+
+            break;
+        }
+    }
+
+    Some(result)
 }
 
 #[cfg(test)]
@@ -73,7 +88,9 @@ mod tests {
 
     #[test]
     fn test_part_two() {
-        let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        let result = part_two(&advent_of_code::template::read_file_part(
+            "examples", DAY, 2,
+        ));
+        assert_eq!(result, Some(16));
     }
 }
