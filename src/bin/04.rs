@@ -27,7 +27,7 @@ pub fn part_one(input: &str) -> Option<usize> {
     for line in input.lines() {
         let line = line.trim();
 
-        for i in 1..line.len() {
+        for i in 1..=line.len() {
             s.clear();
             s.write_str(&line[0..i]).unwrap();
 
@@ -49,6 +49,11 @@ pub fn part_two(input: &str) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_part_one_extra() {
+        assert_eq!(part_one("foobar"), Some(6));
+    }
 
     #[test]
     fn test_part_one_parts() {
