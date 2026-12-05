@@ -80,9 +80,9 @@ fn click_n(buttons: &[Button], s: String, n: usize, set: &mut BTreeSet<usize>) {
     }
 }
 
-pub fn part_one(input: &str) -> Option<usize> {
+fn parse(input: &str) -> Vec<Button> {
     let input = input.trim_end_matches("\n");
-    let buttons = input
+    input
         .split(" ")
         .map(|line| {
             let line = line.strip_circumfix("[", "]").unwrap();
@@ -99,7 +99,11 @@ pub fn part_one(input: &str) -> Option<usize> {
                 digit => Button::Digit(digit.chars().next().unwrap()),
             }
         })
-        .collect_vec();
+        .collect_vec()
+}
+
+pub fn part_one(input: &str) -> Option<usize> {
+    let buttons = parse(input);
 
     let s = "0".to_string();
     let mut set = BTreeSet::new();
@@ -109,8 +113,34 @@ pub fn part_one(input: &str) -> Option<usize> {
     Some(set.iter().sum())
 }
 
+fn click_x(buttons: &[Button], s: String, set: &mut BTreeSet<usize>) {
+    for button in buttons {
+        let mut s = s.clone();
+        button.click(&mut s);
+
+        if s.len() > 4 {
+            continue;
+        }
+
+        let num = fast_usize(&s);
+        if set.contains(&num) {
+            continue;
+        }
+
+        set.insert(num);
+        click_x(buttons, s, set);
+    }
+}
+
 pub fn part_two(input: &str) -> Option<usize> {
-    None
+    let buttons = parse(input);
+
+    let s = "0".to_string();
+    let mut set = BTreeSet::new();
+
+    click_x(&buttons, s, &mut set);
+
+    Some(set.iter().sum())
 }
 
 #[cfg(test)]
@@ -137,6 +167,6 @@ mod tests {
     #[test]
     fn test_part_two() {
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(result, Some(35332647));
     }
 }
