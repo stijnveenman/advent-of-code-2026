@@ -1,0 +1,177 @@
+use std::{
+    collections::{
+        HashMap, HashSet,
+        hash_map::Entry::{Occupied, Vacant},
+    },
+    vec::Vec,
+};
+
+use advent_of_code::fast_usize;
+use itertools::Itertools;
+use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
+
+advent_of_code::solution!(6);
+
+type Map = HashMap<usize, Vec<usize>, FxBuildHasher>;
+
+fn parse(input: &str) -> Map {
+    let mut map: Map = FxHashMap::default();
+
+    for line in input.lines() {
+        let (from, to) = line.split_once("-").unwrap();
+
+        let from = fast_usize(from);
+        let to = to.split(",").map(fast_usize).collect_vec();
+
+        for to in &to {
+            match map.entry(*to) {
+                Vacant(vacant_entry) => {
+                    vacant_entry.insert(vec![from]);
+                }
+                Occupied(mut occupied_entry) => {
+                    occupied_entry.get_mut().push(from);
+                }
+            }
+        }
+
+        match map.entry(from) {
+            Vacant(vacant_entry) => {
+                vacant_entry.insert(to);
+            }
+            Occupied(mut occupied_entry) => {
+                occupied_entry.get_mut().extend(to);
+            }
+        }
+    }
+
+    map
+}
+
+fn find_corners(map: &Map) -> Vec<usize> {
+    map.iter()
+        .filter(|to| to.1.len() == 2)
+        .map(|to| *to.0)
+        .collect_vec()
+}
+
+fn trace_edge(map: &Map, corner: usize) -> Vec<usize> {
+    let mut edge = vec![corner];
+
+    loop {
+        let current = edge[edge.len() - 1];
+        let previous = edge.get(edge.len().wrapping_sub(2));
+
+        for next in map.get(&current).unwrap() {
+            if Some(next) == previous {
+                continue;
+            }
+
+            match map
+                .get(next)
+                .unwrap()
+                .iter()
+                .filter(|f| **f != current)
+                .count()
+            {
+                1 => {
+                    edge.push(*next);
+                    return edge;
+                }
+                2 => {
+                    edge.push(*next);
+                    break;
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+fn fill(map: &Map, set: &mut FxHashMap<usize, usize>, point: usize, depth: usize) {
+    if depth == 0 {
+        return;
+    }
+
+    for next in map.get(&point).unwrap() {
+        if set.get(next).is_some_and(|d| *d >= depth) {
+            continue;
+        }
+
+        set.insert(*next, depth);
+
+        fill(map, set, *next, depth - 1);
+    }
+}
+
+pub fn part_one(input: &str) -> Option<usize> {
+    let map = parse(input);
+
+    let corners = find_corners(&map);
+
+    let edge1 = trace_edge(&map, *corners.first().unwrap());
+    let edge2 = trace_edge(
+        &map,
+        *corners
+            .iter()
+            .find(|c| Some(*c) != edge1.first() && Some(*c) != edge1.last())
+            .unwrap(),
+    );
+    // technically, in some cases edge 2 might not overlap with edge 1, in which case we already
+    // used all corners
+    // ideally, edge 2 should always be the opposite edge of edge1
+    let edge3 = trace_edge(
+        &map,
+        *corners
+            .iter()
+            .filter(|c| Some(*c) != edge1.first() && Some(*c) != edge1.last())
+            .find(|c| Some(*c) != edge2.first() && Some(*c) != edge2.last())
+            .unwrap(),
+    );
+
+    debug_assert_eq!(edge1.len(), edge2.len());
+    debug_assert_eq!(edge1.len(), edge3.len());
+    debug_assert_eq!(edge1.len() % 2, 1);
+    debug_assert_eq!(edge2.len() % 2, 1);
+
+    let depth = edge1.len() / 2;
+
+    let mut set1 = FxHashMap::default();
+    fill(&map, &mut set1, *edge1.get(depth).unwrap(), depth);
+    let set1 = set1.into_keys().collect::<HashSet<usize>>();
+
+    let mut set2 = FxHashMap::default();
+    fill(&map, &mut set2, *edge2.get(depth).unwrap(), depth);
+    let set2 = set2.into_keys().collect::<HashSet<usize>>();
+
+    let mut set3 = FxHashMap::default();
+    fill(&map, &mut set3, *edge3.get(depth).unwrap(), depth);
+    let set3 = set3.into_keys().collect::<HashSet<usize>>();
+
+    debug_assert_eq!(set1.len(), set2.len());
+    debug_assert_eq!(set1.len(), set3.len());
+
+    set1.iter()
+        .find(|k| set2.contains(k) && set3.contains(k))
+        .cloned()
+}
+
+pub fn part_two(input: &str) -> Option<usize> {
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_part_one() {
+        let result = part_one(&advent_of_code::template::read_file("examples", DAY));
+        assert_eq!(result, Some(6));
+    }
+
+    #[test]
+    fn test_part_two() {
+        let result = part_two(&advent_of_code::template::read_file("examples", DAY));
+        assert_eq!(result, None);
+    }
+}

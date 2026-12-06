@@ -28,3 +28,4 @@ tinyjson = "2.5.1"
 
 # Solution dependencies
 itertools = "0.15.0"
+rustc-hash = "2.1.4"
