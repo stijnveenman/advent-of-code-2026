@@ -1,3 +1,4 @@
+use cfg_block::cfg_block;
 use std::{
     collections::{
         HashMap, HashSet,
@@ -8,11 +9,26 @@ use std::{
 
 use advent_of_code::fast_usize;
 use itertools::Itertools;
-use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
+use rustc_hash::{FxBuildHasher, FxHashMap};
 
 advent_of_code::solution!(6);
 
 type Map = HashMap<usize, Vec<usize>, FxBuildHasher>;
+
+cfg_block! {
+    #[cfg(test)] {
+        const PTARGET: usize = 7;
+
+        const P1: (isize, isize) = (11, 20);
+        const P2: (isize, isize) = (10, 22);
+    }
+    #[cfg(not(test))] {
+        const PTARGET: usize = 2026;
+
+        const P1: (isize, isize) = (47, 30);
+        const P2: (isize, isize) = (29, 59);
+    }
+}
 
 fn parse(input: &str) -> Map {
     let mut map: Map = FxHashMap::default();
@@ -155,8 +171,74 @@ pub fn part_one(input: &str) -> Option<usize> {
         .cloned()
 }
 
-pub fn part_two(input: &str) -> Option<usize> {
-    None
+pub fn part_two(input: &str) -> Option<String> {
+    let map = parse(input);
+
+    let corners = find_corners(&map);
+
+    let mut previous: Option<Vec<usize>> = None;
+    let mut edge = trace_edge(&map, *corners.first().unwrap());
+
+    let mut p1: Option<(isize, isize)> = None;
+    let mut p2: Option<(isize, isize)> = None;
+    let mut ptarget: Option<(isize, isize)> = None;
+
+    for row in 0..edge.len() {
+        let next = edge
+            .iter()
+            .enumerate()
+            .map(|(i, val)| {
+                map.get(val)
+                    .unwrap()
+                    .iter()
+                    .find(|c| {
+                        !edge[i.saturating_sub(1)..(i + 2).clamp(0, edge.len())].contains(c)
+                            && previous.as_ref().is_none_or(|row| row[i] != **c)
+                    })
+                    .cloned()
+            })
+            .collect::<Option<Vec<usize>>>();
+
+        for (col, val) in edge.iter().enumerate() {
+            let row = row as isize;
+            let col = col as isize;
+            match val {
+                1 => p1 = Some((row, col)),
+                2 => p2 = Some((row, col)),
+                p if *p == PTARGET => ptarget = Some((row, col)),
+                _ => {}
+            }
+        }
+
+        match next {
+            Some(next) => {
+                previous = Some(edge);
+                edge = next;
+            }
+            None => break,
+        }
+    }
+
+    let p1 = p1.unwrap();
+    let p2 = p2.unwrap();
+    let ptarget = ptarget.unwrap();
+
+    let dcol = p1.1 - p2.1;
+    let drow = p1.0 - p2.0;
+
+    let real_dcol = P1.1 - P2.1;
+    let real_drow = P1.0 - P2.0;
+
+    let col_step = real_dcol / dcol;
+    let row_step = real_drow / drow;
+
+    let col_dtarget = p2.1 - ptarget.1;
+    let row_dtarget = p2.0 - ptarget.0;
+
+    let col = P2.1 - (col_dtarget * col_step);
+    let row = P2.0 - (row_dtarget * row_step);
+
+    Some(format!("{},{}", row, col))
 }
 
 #[cfg(test)]
@@ -172,6 +254,6 @@ mod tests {
     #[test]
     fn test_part_two() {
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(result, Some("12,22".to_string()));
     }
 }
