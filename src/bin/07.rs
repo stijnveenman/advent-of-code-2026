@@ -1,4 +1,6 @@
-use itertools::Itertools;
+use std::ops::Div;
+
+use rustc_hash::FxHashMap;
 
 advent_of_code::solution!(7);
 
@@ -15,7 +17,9 @@ fn parse_coords(input: &str) -> (isize, isize) {
     (left.parse().unwrap(), right.parse().unwrap())
 }
 
-fn parse(input: &str) -> Vec<(&str, Instruction<'_>)> {
+type Graph<'a> = FxHashMap<&'a str, Instruction<'a>>;
+
+fn parse(input: &str) -> Graph<'_> {
     input
         .lines()
         .map(|line| {
@@ -54,14 +58,32 @@ fn parse(input: &str) -> Vec<(&str, Instruction<'_>)> {
 
             (from, instruction)
         })
-        .collect_vec()
+        .collect()
+}
+
+fn add(lhs: (isize, isize), rhs: (isize, isize)) -> (isize, isize) {
+    (lhs.0 + rhs.0, lhs.1 + rhs.1)
+}
+
+fn solve_for(graph: &Graph, node: &str) -> (isize, isize) {
+    match graph.get(node).unwrap() {
+        Instruction::Position(pos) => *pos,
+        Instruction::From(from, diff) => add(solve_for(graph, from), *diff),
+        Instruction::Between(left, right) => {
+            let left = solve_for(graph, left);
+            let right = solve_for(graph, right);
+
+            ((left.0 + right.0).div(2), (left.1 + right.1).div(2))
+        }
+    }
 }
 
 pub fn part_one(input: &str) -> Option<String> {
-    let instructions = parse(input);
-    dbg!(instructions);
+    let graph = parse(input);
 
-    None
+    let result = solve_for(&graph, "SHOVEL");
+
+    Some(format!("{},{}", result.0, result.1))
 }
 
 pub fn part_two(input: &str) -> Option<String> {
