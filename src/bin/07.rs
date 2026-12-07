@@ -200,17 +200,101 @@ pub fn part_two(input: &str) -> Option<String> {
 
         if intersect.len() == 2 {
             let difference = lhs.symmetric_difference(rhs).collect_vec();
-            eprintln!(
-                "\n{}\n{}\n{}",
-                lhs.iter().join(","),
-                rhs.iter().join(","),
-                difference.iter().join(",")
-            );
+            // eprintln!(
+            //     "\n{}\n{}\n{}",
+            //     lhs.iter().join(","),
+            //     rhs.iter().join(","),
+            //     difference.iter().join(",")
+            // );
             instructions.push((
                 difference.first().unwrap(),
                 Instruction::Equal(difference.get(1).unwrap()),
             ));
         }
+    }
+
+    let betweens = instructions
+        .iter()
+        .filter_map(|f| {
+            if let Instruction::Between(left, right) = f.1 {
+                return Some(vec![left, f.0, right]);
+            }
+            None
+        })
+        .collect_vec();
+
+    for between in betweens {
+        let [left, from, right] = between.as_array().unwrap();
+
+        let left_targets = instructions
+            .iter()
+            .filter_map(|f| match f {
+                (from, Instruction::From(to, diff)) if from == left => Some((from, to, diff)),
+                (from, Instruction::From(to, diff)) if to == left => Some((to, from, diff)),
+                _ => None,
+            })
+            .collect_vec();
+
+        let right_targets = instructions
+            .iter()
+            .filter_map(|f| match f {
+                (from, Instruction::From(to, diff)) if from == right => Some((from, to, diff)),
+                (from, Instruction::From(to, diff)) if to == right => Some((to, from, diff)),
+                _ => None,
+            })
+            .collect_vec();
+
+        let Some(matching_targets) = left_targets
+            .into_iter()
+            .merge(right_targets)
+            .combinations(2)
+            .find(|combo| {
+                let [left, right] = combo.as_array().unwrap();
+                let left = left.2;
+                let right = right.2;
+
+                left.0 == -right.0 && left.1 == -right.1
+            })
+        else {
+            continue;
+        };
+
+        let [left, right] = matching_targets
+            .into_iter()
+            .map(|t| t.1)
+            .collect_array()
+            .unwrap();
+
+        let Some(to) = instructions
+            .iter()
+            .find_map(|instruction| match instruction {
+                (to, Instruction::Between(n_left, n_right))
+                    if left == n_left && right == n_right =>
+                {
+                    Some(to)
+                }
+                (to, Instruction::Between(n_right, n_left))
+                    if left == n_left && right == n_right =>
+                {
+                    Some(to)
+                }
+                _ => None,
+            })
+        else {
+            continue;
+        };
+
+        dbg!(from, to);
+
+        instructions.push((from, Instruction::Equal(to)));
+        // if !left_tos.is_empty() && !right_tos.is_empty() {
+        //     eprintln!();
+        //     dbg!(left_tos, right_tos);
+        // }
+
+        // if *from == "BHRJJ" {
+        //     dbg!(left_targets, right_targets);
+        // }
     }
 
     loop {
