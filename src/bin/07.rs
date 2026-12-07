@@ -210,6 +210,7 @@ pub fn part_two(input: &str) -> Option<String> {
                 difference.first().unwrap(),
                 Instruction::Equal(difference.get(1).unwrap()),
             ));
+            dbg!(difference.first().unwrap(), difference.get(1).unwrap());
         }
     }
 
@@ -284,8 +285,6 @@ pub fn part_two(input: &str) -> Option<String> {
             continue;
         };
 
-        dbg!(from, to);
-
         instructions.push((from, Instruction::Equal(to)));
         // if !left_tos.is_empty() && !right_tos.is_empty() {
         //     eprintln!();
@@ -343,18 +342,27 @@ pub fn part_two(input: &str) -> Option<String> {
                             );
                             progress = true;
                         }
-                        // (Some(from), Some(left), None) => {
-                        //     let delta = (left.0 - from.0, left.1 - from.1);
-                        //     solves.insert(right, add(*from, delta));
-                        //     progress = true;
-                        // }
-                        // (Some(from), None, Some(right)) => {
-                        //     let delta = (right.0 - from.0, right.1 - from.1);
-                        //     solves.insert(left, add(*from, delta));
-                        //     progress = true;
-                        // }
-                        _ => {}
+                        (Some(from), Some(left), None) => {
+                            let delta = (from.0 - left.0, from.1 - left.1);
+                            solves.insert(right, add(*from, delta));
+                            progress = true;
+                        }
+                        (Some(from), None, Some(right)) => {
+                            let delta = (right.0 - from.0, right.1 - from.1);
+                            solves.insert(left, add(*from, (-delta.0, -delta.1)));
+                            progress = true;
+                        }
+                        _ => continue,
                     }
+
+                    let from = solves.get(from).unwrap();
+                    let left = solves.get(left).unwrap();
+                    let right = solves.get(right).unwrap();
+
+                    assert_eq!(
+                        ((left.0 + right.0).div(2), (left.1 + right.1).div(2)),
+                        *from
+                    );
                 }
             }
         }
@@ -364,8 +372,6 @@ pub fn part_two(input: &str) -> Option<String> {
         }
     }
 
-    render_graph(instructions, &solves);
-
     // solves
     //     .iter()
     //     .for_each(|f| println!("{} - {},{}", f.0, f.1.0, f.1.1));
@@ -373,10 +379,15 @@ pub fn part_two(input: &str) -> Option<String> {
     eprintln!("\nSolved {}", solves.len());
     eprintln!("QDFJQ: {:?}", solves.get("QDFJQ"));
     eprintln!("BH: {:?}", solves.get("BH"));
+    eprintln!("CFBNGG: {:?}", solves.get("CFBNGG"));
     eprintln!("X: {:?}", solves.get("X"));
 
-    todo!()
-    // Some(format!("{},{}", result.0, result.1))
+    render_graph(instructions, &solves);
+    todo!();
+
+    // solves
+    //     .get("X")
+    //     .map(|result| format!("{},{}", result.0, result.1))
 }
 
 #[cfg(test)]
