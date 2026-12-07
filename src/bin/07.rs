@@ -1,6 +1,10 @@
-use std::ops::Div;
+use std::{collections::HashMap, ops::Div};
 
 use itertools::Itertools;
+use petgraph::{
+    dot::{Config, Dot},
+    graph::{NodeIndex, UnGraph},
+};
 use rustc_hash::FxHashMap;
 
 advent_of_code::solution!(7, 2);
@@ -98,78 +102,53 @@ pub fn part_one(input: &str) -> Option<String> {
     Some(format!("{},{}", result.0, result.1))
 }
 
-pub fn part_two(input: &str) -> Option<String> {
-    let graph = parse(input);
-    let mut solves: FxHashMap<&str, (isize, isize)> = FxHashMap::default();
+fn render_graph(instructions: Vec<(&str, Instruction<'_>)>) {
+    let mut graph = UnGraph::new_undirected();
+    let mut nodes: HashMap<&str, NodeIndex, _> = HashMap::new();
 
-    let mut i = 0;
-    loop {
-        let mut progress = false;
-        i += 1;
+    for (index, (from, instruction)) in instructions.iter().enumerate() {
+        let from = *nodes
+            .entry(from)
+            .or_insert_with_key(|key| graph.add_node(key.to_owned()));
 
-        for (from, instruction) in &graph {
-            match instruction {
-                Instruction::Position(position) => {
-                    if !solves.contains_key(from) {
-                        solves.insert(from, *position);
-                        progress = true;
-                    }
-                }
-                Instruction::From(to, diff) => {
-                    if !solves.contains_key(from)
-                        && let Some(to) = solves.get(to)
-                    {
-                        solves.insert(from, add(*to, *diff));
-                        progress = true;
-                    }
+        match instruction {
+            Instruction::Position(_) => {}
+            Instruction::From(to, _) => {
+                let left = *nodes
+                    .entry(to)
+                    .or_insert_with_key(|key| graph.add_node(key.to_owned()));
 
-                    if !solves.contains_key(to)
-                        && let Some(from) = solves.get(from)
-                    {
-                        solves.insert(to, add(*from, (-diff.0, -diff.1)));
-                        progress = true;
-                    }
-                }
-                Instruction::Between(left, right) => {
-                    match (solves.get(from), solves.get(left), solves.get(right)) {
-                        (None, Some(left), Some(right)) => {
-                            solves.insert(
-                                from,
-                                ((left.0 + right.0).div(2), (left.1 + right.1).div(2)),
-                            );
-                            progress = true;
-                        }
-                        (Some(from), Some(left), None) => {
-                            let delta = (left.0 - from.0, left.1 - from.1);
-                            dbg!(delta);
-                            solves.insert(right, add(*from, delta));
-                            progress = true;
-                        }
-                        (Some(from), None, Some(right)) => {
-                            let delta = (right.0 - from.0, right.1 - from.1);
-                            dbg!(delta);
-                            solves.insert(left, add(*from, delta));
-                            progress = true;
-                        }
-                        _ => {}
-                    }
-                }
+                graph.add_edge(from, left, index);
             }
-        }
+            Instruction::Between(left, right) => {
+                let left = *nodes
+                    .entry(left)
+                    .or_insert_with_key(|key| graph.add_node(key.to_owned()));
+                let right = *nodes
+                    .entry(right)
+                    .or_insert_with_key(|key| graph.add_node(key.to_owned()));
 
-        if !progress {
-            break;
+                graph.add_edge(left, from, index);
+                graph.add_edge(from, right, index);
+            }
         }
     }
 
-    solves
-        .iter()
-        .for_each(|f| println!("{} - {},{}", f.0, f.1.0, f.1.1));
+    println!(
+        "graph {{ overlap=\"scale\" {:?} }}",
+        Dot::with_attr_getters(
+            &graph,
+            &[Config::GraphContentOnly],
+            &|_, _| "minlen = 2".to_string(),
+            &|_, _| "".to_string(),
+        )
+    );
+}
 
-    println!("\nSolved {} in {} cycles", solves.len(), i);
-    println!("QDFJQ: {:?}", solves.get("QDFJQ"));
-    println!("BH: {:?}", solves.get("BH"));
-    println!("X: {:?}", solves.get("X"));
+pub fn part_two(input: &str) -> Option<String> {
+    let instructions = parse(input);
+
+    render_graph(instructions);
 
     todo!()
     // Some(format!("{},{}", result.0, result.1))

@@ -27,6 +27,7 @@
               rust-analyzer
               bacon
               aoc-cli
+              graphviz
             ];
           };
       }
