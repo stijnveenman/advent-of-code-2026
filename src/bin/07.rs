@@ -1,8 +1,9 @@
 use std::ops::Div;
 
+use itertools::Itertools;
 use rustc_hash::FxHashMap;
 
-advent_of_code::solution!(7);
+advent_of_code::solution!(7, 2);
 
 #[derive(Debug)]
 enum Instruction<'a> {
@@ -17,9 +18,7 @@ fn parse_coords(input: &str) -> (isize, isize) {
     (left.parse().unwrap(), right.parse().unwrap())
 }
 
-type Graph<'a> = FxHashMap<&'a str, Instruction<'a>>;
-
-fn parse(input: &str) -> Graph<'_> {
+fn parse(input: &str) -> Vec<(&'_ str, Instruction<'_>)> {
     input
         .lines()
         .map(|line| {
@@ -58,28 +57,41 @@ fn parse(input: &str) -> Graph<'_> {
 
             (from, instruction)
         })
-        .collect()
+        .collect_vec()
 }
 
 fn add(lhs: (isize, isize), rhs: (isize, isize)) -> (isize, isize) {
     (lhs.0 + rhs.0, lhs.1 + rhs.1)
 }
 
+type Graph<'a> = FxHashMap<&'a str, Instruction<'a>>;
 fn solve_for(graph: &Graph, node: &str) -> (isize, isize) {
-    match graph.get(node).unwrap() {
-        Instruction::Position(pos) => *pos,
-        Instruction::From(from, diff) => add(solve_for(graph, from), *diff),
-        Instruction::Between(left, right) => {
-            let left = solve_for(graph, left);
-            let right = solve_for(graph, right);
+    match graph.get(node) {
+        Some(node) => match node {
+            Instruction::Position(pos) => *pos,
+            Instruction::From(from, diff) => add(solve_for(graph, from), *diff),
+            Instruction::Between(left, right) => {
+                let left = solve_for(graph, left);
+                let right = solve_for(graph, right);
 
-            ((left.0 + right.0).div(2), (left.1 + right.1).div(2))
+                ((left.0 + right.0).div(2), (left.1 + right.1).div(2))
+            }
+        },
+        None => {
+            // dbg!(node);
+            // dbg!(graph.get("BH"));
+            // let infer = graph
+            //     .iter()
+            //     .find(|ins| matches!(ins.1, Instruction::Between(lhs, _) if *dbg!(lhs )== node))
+            //     .expect("expect a between for infer");
+            // dbg!(node, infer);
+            todo!()
         }
     }
 }
 
 pub fn part_one(input: &str) -> Option<String> {
-    let graph = parse(input);
+    let graph = parse(input).into_iter().collect();
 
     let result = solve_for(&graph, "SHOVEL");
 
@@ -87,7 +99,80 @@ pub fn part_one(input: &str) -> Option<String> {
 }
 
 pub fn part_two(input: &str) -> Option<String> {
-    None
+    let graph = parse(input);
+    let mut solves: FxHashMap<&str, (isize, isize)> = FxHashMap::default();
+
+    let mut i = 0;
+    loop {
+        let mut progress = false;
+        i += 1;
+
+        for (from, instruction) in &graph {
+            match instruction {
+                Instruction::Position(position) => {
+                    if !solves.contains_key(from) {
+                        solves.insert(from, *position);
+                        progress = true;
+                    }
+                }
+                Instruction::From(to, diff) => {
+                    if !solves.contains_key(from)
+                        && let Some(to) = solves.get(to)
+                    {
+                        solves.insert(from, add(*to, *diff));
+                        progress = true;
+                    }
+
+                    if !solves.contains_key(to)
+                        && let Some(from) = solves.get(from)
+                    {
+                        solves.insert(to, add(*from, (-diff.0, -diff.1)));
+                        progress = true;
+                    }
+                }
+                Instruction::Between(left, right) => {
+                    match (solves.get(from), solves.get(left), solves.get(right)) {
+                        (None, Some(left), Some(right)) => {
+                            solves.insert(
+                                from,
+                                ((left.0 + right.0).div(2), (left.1 + right.1).div(2)),
+                            );
+                            progress = true;
+                        }
+                        (Some(from), Some(left), None) => {
+                            let delta = (left.0 - from.0, left.1 - from.1);
+                            dbg!(delta);
+                            solves.insert(right, add(*from, delta));
+                            progress = true;
+                        }
+                        (Some(from), None, Some(right)) => {
+                            let delta = (right.0 - from.0, right.1 - from.1);
+                            dbg!(delta);
+                            solves.insert(left, add(*from, delta));
+                            progress = true;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+
+        if !progress {
+            break;
+        }
+    }
+
+    solves
+        .iter()
+        .for_each(|f| println!("{} - {},{}", f.0, f.1.0, f.1.1));
+
+    println!("\nSolved {} in {} cycles", solves.len(), i);
+    println!("QDFJQ: {:?}", solves.get("QDFJQ"));
+    println!("BH: {:?}", solves.get("BH"));
+    println!("X: {:?}", solves.get("X"));
+
+    todo!()
+    // Some(format!("{},{}", result.0, result.1))
 }
 
 #[cfg(test)]
