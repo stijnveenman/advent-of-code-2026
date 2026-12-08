@@ -11,7 +11,7 @@ use petgraph::{
 };
 use rustc_hash::FxHashMap;
 
-advent_of_code::solution!(7, 2);
+advent_of_code::solution!(7);
 
 #[derive(Debug)]
 enum Instruction<'a> {
@@ -108,6 +108,7 @@ pub fn part_one(input: &str) -> Option<String> {
     Some(format!("{},{}", result.0, result.1))
 }
 
+#[allow(dead_code)]
 fn render_graph(
     instructions: Vec<(&str, Instruction<'_>)>,
     solved: &FxHashMap<&str, (isize, isize)>,
@@ -216,7 +217,7 @@ pub fn part_two(input: &str) -> Option<String> {
             .iter()
             .filter_map(|f| match f {
                 (from, Instruction::From(to, diff)) if from == left => Some((from, to, diff)),
-                (from, Instruction::From(to, diff)) if to == left => Some((to, from, diff)),
+                (from, Instruction::From(to, diff)) if to == left => Some((from, to, diff)),
                 _ => None,
             })
             .collect_vec();
@@ -225,7 +226,7 @@ pub fn part_two(input: &str) -> Option<String> {
             .iter()
             .filter_map(|f| match f {
                 (from, Instruction::From(to, diff)) if from == right => Some((from, to, diff)),
-                (from, Instruction::From(to, diff)) if to == right => Some((to, from, diff)),
+                (from, Instruction::From(to, diff)) if to == right => Some((from, to, diff)),
                 _ => None,
             })
             .collect_vec();
@@ -245,24 +246,36 @@ pub fn part_two(input: &str) -> Option<String> {
             continue;
         };
 
-        let [left, right] = matching_targets
-            .into_iter()
-            .map(|t| t.1)
-            .collect_array()
-            .unwrap();
+        // if *from != "BPMD" {
+        //     continue;
+        // }
 
-        let Some(to) = instructions
+        let Some(outgoing) = matching_targets
             .iter()
-            .find_map(|instruction| match instruction {
-                (to, Instruction::Between(n_left, n_right))
-                    if left == n_left && right == n_right =>
+            .find(|target| left == target.0 || right == target.0)
+        else {
+            continue;
+        };
+
+        let Some(incoming) = matching_targets
+            .iter()
+            .find(|target| left == target.1 || right == target.1)
+        else {
+            continue;
+        };
+
+        let Some(target) = instructions
+            .iter()
+            .find_map(|instruction| match instruction.1 {
+                Instruction::Between(left, right)
+                    if left == *incoming.0 && right == *outgoing.1 =>
                 {
-                    Some(to)
+                    Some(instruction.0)
                 }
-                (to, Instruction::Between(n_right, n_left))
-                    if left == n_left && right == n_right =>
+                Instruction::Between(left, right)
+                    if right == *incoming.0 && left == *outgoing.1 =>
                 {
-                    Some(to)
+                    Some(instruction.0)
                 }
                 _ => None,
             })
@@ -270,8 +283,32 @@ pub fn part_two(input: &str) -> Option<String> {
             continue;
         };
 
-        // this is not equal, we need the same delta from the matching targets (parallelogram)
-        instructions.push((from, Instruction::Equal(to)));
+        instructions.push((from, Instruction::From(target, *outgoing.2)));
+
+        // dbg!(left_match, right_match);
+        // let Some(to) = instructions
+        //     .iter()
+        //     .find_map(|instruction| match instruction {
+        //         (to, Instruction::Between(n_left, n_right))
+        //             if left_match.0 == n_left && right_match.1 == n_right =>
+        //         {
+        //             Some(to)
+        //         }
+        //         (to, Instruction::Between(n_right, n_left))
+        //             if left_match.1 == n_left && right_match.0 == n_right =>
+        //         {
+        //             Some(to)
+        //         }
+        //         _ => None,
+        //     })
+        // else {
+        //     continue;
+        // };
+        //
+        // dbg!(diff);
+
+        // // this is not equal, we need the same delta from the matching targets (parallelogram)
+        // instructions.push((from, Instruction::Equal(to)));
         // if !left_tos.is_empty() && !right_tos.is_empty() {
         //     eprintln!();
         //     dbg!(left_tos, right_tos);
@@ -362,18 +399,17 @@ pub fn part_two(input: &str) -> Option<String> {
     //     .iter()
     //     .for_each(|f| println!("{} - {},{}", f.0, f.1.0, f.1.1));
 
-    eprintln!("\nSolved {}", solves.len());
-    eprintln!("QDFJQ: {:?}", solves.get("QDFJQ"));
-    eprintln!("BH: {:?}", solves.get("BH"));
-    eprintln!("CFBNGG: {:?}", solves.get("CFBNGG"));
-    eprintln!("X: {:?}", solves.get("X"));
+    // eprintln!("\nSolved {}", solves.len());
+    // eprintln!("QDFJQ: {:?}", solves.get("QDFJQ"));
+    // eprintln!("BH: {:?}", solves.get("BH"));
+    // eprintln!("CFBNGG: {:?}", solves.get("CFBNGG"));
+    // eprintln!("X: {:?}", solves.get("X"));
 
-    render_graph(instructions, &solves);
-    todo!();
+    // render_graph(instructions, &solves);
 
-    // solves
-    //     .get("X")
-    //     .map(|result| format!("{},{}", result.0, result.1))
+    solves
+        .get("X")
+        .map(|result| format!("{},{}", result.0, result.1))
 }
 
 #[cfg(test)]
