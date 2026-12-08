@@ -183,37 +183,6 @@ pub fn part_two(input: &str) -> Option<String> {
 
     let mut solves: FxHashMap<&str, (isize, isize)> = FxHashMap::default();
 
-    // let betweens = instructions
-    //     .iter()
-    //     .filter_map(|f| {
-    //         if let Instruction::Between(left, right) = f.1 {
-    //             return Some(HashSet::from([left, f.0, right]));
-    //         }
-    //         None
-    //     })
-    //     .collect_vec();
-    //
-    // for combo in betweens.into_iter().combinations(2) {
-    //     let [lhs, rhs] = combo.as_array().unwrap();
-    //
-    //     let intersect = lhs.intersection(rhs).collect_vec();
-    //
-    //     if intersect.len() == 2 {
-    //         let difference = lhs.symmetric_difference(rhs).collect_vec();
-    //         // eprintln!(
-    //         //     "\n{}\n{}\n{}",
-    //         //     lhs.iter().join(","),
-    //         //     rhs.iter().join(","),
-    //         //     difference.iter().join(",")
-    //         // );
-    //         instructions.push((
-    //             difference.first().unwrap(),
-    //             Instruction::Equal(difference.get(1).unwrap()),
-    //         ));
-    //         dbg!(difference.first().unwrap(), difference.get(1).unwrap());
-    //     }
-    // }
-
     let betweens = instructions
         .iter()
         .filter_map(|f| {
@@ -224,22 +193,20 @@ pub fn part_two(input: &str) -> Option<String> {
         })
         .collect_vec();
 
-    for (i, first) in betweens.iter().enumerate() {
-        let Some(second) = betweens[i + 1..].iter().find(|f| first.get(1) == f.get(1)) else {
-            continue;
-        };
+    for combo in betweens.iter().combinations(2) {
+        let [first, second] = combo.as_array().unwrap();
 
         let lhs: HashSet<&str> = HashSet::from_iter(first.iter().cloned());
         let rhs: HashSet<&str> = HashSet::from_iter(second.iter().cloned());
 
-        let difference = lhs.symmetric_difference(&rhs).collect_vec();
+        if lhs.intersection(&rhs).count() == 2 {
+            let difference = lhs.symmetric_difference(&rhs).collect_vec();
 
-        // dbg!();
-        // dbg!(first, second, &difference);
-        instructions.push((
-            difference.first().unwrap(),
-            Instruction::Equal(difference.get(1).unwrap()),
-        ));
+            instructions.push((
+                difference.first().unwrap(),
+                Instruction::Equal(difference.get(1).unwrap()),
+            ));
+        }
     }
 
     for between in &betweens {
@@ -303,6 +270,7 @@ pub fn part_two(input: &str) -> Option<String> {
             continue;
         };
 
+        // this is not equal, we need the same delta from the matching targets (parallelogram)
         instructions.push((from, Instruction::Equal(to)));
         // if !left_tos.is_empty() && !right_tos.is_empty() {
         //     eprintln!();
