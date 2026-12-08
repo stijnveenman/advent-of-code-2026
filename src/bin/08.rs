@@ -5,6 +5,17 @@ use itertools::Itertools;
 
 advent_of_code::solution!(8);
 
+fn get_section(password: &str, i: usize) -> String {
+    let from = i - 1;
+    let to = from + i;
+
+    password[from..to].chars().rev().join("")
+}
+
+fn i_len(i: usize) -> usize {
+    (i * (i - 1)) / 2
+}
+
 pub fn part_one(input: &str) -> Option<String> {
     let mut lines = input.lines();
     let seed = lines.next().unwrap().split_once(": ").unwrap().1;
@@ -15,36 +26,35 @@ pub fn part_one(input: &str) -> Option<String> {
     password.push_str(seed);
 
     let mut len = seed.len();
-    let mut i = 1;
+    let mut max_i = 1;
     loop {
+        len += max_i;
         if len > start + length {
             break;
         }
 
-        len += i;
-        i += 1;
+        max_i += 1;
     }
-    dbg!(len, i);
-
-    let to_final = i + i;
+    let to_final = max_i + max_i;
 
     let mut i = 1;
-
     loop {
         if password.len() > start + length {
             break;
         }
 
-        let from = i - 1;
-        let to = from + i;
-        let section = password[from..to].chars().rev().join("");
-        println!("{section}");
-        password.write_str(&section).unwrap();
-
+        password.write_str(&get_section(&password, i)).unwrap();
         i += 1;
     }
 
-    println!("{}", &password[0..to_final]);
+    let final_string = get_section(&password, max_i - 1) + &get_section(&password, max_i);
+    let final_start = seed.len() + i_len(max_i - 1);
+
+    assert_eq!(&password[final_start..], &final_string);
+
+    println!("{}", password);
+    println!("{}", &password[final_start..]);
+
     Some(password[(start - 1)..(start - 1) + length].to_string())
 }
 
@@ -87,7 +97,6 @@ pub fn part_two(input: &str) -> Option<String> {
         password.write_str(&section).unwrap();
 
         i += 1;
-        println!("{i} - {}", password.len());
     }
 
     todo!();
