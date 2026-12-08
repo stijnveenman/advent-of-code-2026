@@ -39,7 +39,7 @@ pub fn part_one(input: &str) -> Option<String> {
 
     let mut i = 1;
     loop {
-        if password.len() > start + length {
+        if password.len() > to_final {
             break;
         }
 
@@ -50,12 +50,9 @@ pub fn part_one(input: &str) -> Option<String> {
     let final_string = get_section(&password, max_i - 1) + &get_section(&password, max_i);
     let final_start = seed.len() + i_len(max_i - 1);
 
-    assert_eq!(&password[final_start..], &final_string);
+    let password_start = (start - 1) - final_start;
 
-    println!("{}", password);
-    println!("{}", &password[final_start..]);
-
-    Some(password[(start - 1)..(start - 1) + length].to_string())
+    Some(final_string[password_start..password_start + length].to_string())
 }
 
 pub fn part_two(input: &str) -> Option<String> {
@@ -64,43 +61,37 @@ pub fn part_two(input: &str) -> Option<String> {
     let start = fast_usize(lines.next().unwrap().split_once(": ").unwrap().1) + 100000000000000;
     let length = fast_usize(lines.next().unwrap().split_once(": ").unwrap().1);
 
+    let mut password = String::new();
+    password.push_str(seed);
+
     let mut len = seed.len();
-    let mut i = 1;
+    let mut max_i = 1;
     loop {
+        len += max_i;
         if len > start + length {
             break;
         }
 
-        len += i;
-        i += 1;
+        max_i += 1;
     }
-    dbg!(len, i);
-
-    let to_final = i + i;
-    // everything after to_final we don't actually need to calculate. as all info for the final
-    // password comes from everything before this number. we do need to combine i - 1 and i to have
-    // all information and map correctly
-
-    let mut password = String::new();
-    password.push_str(seed);
+    let to_final = max_i + max_i;
 
     let mut i = 1;
-
     loop {
         if password.len() > to_final {
             break;
         }
 
-        let from = i - 1;
-        let to = from + i;
-        let section = password[from..to].chars().rev().join("");
-        password.write_str(&section).unwrap();
-
+        password.write_str(&get_section(&password, i)).unwrap();
         i += 1;
     }
 
-    todo!();
-    Some(password[(start - 1)..(start - 1) + length].to_string())
+    let final_string = get_section(&password, max_i - 1) + &get_section(&password, max_i);
+    let final_start = seed.len() + i_len(max_i - 1);
+
+    let password_start = (start - 1) - final_start;
+
+    Some(final_string[password_start..password_start + length].to_string())
 }
 
 #[cfg(test)]
@@ -110,12 +101,12 @@ mod tests {
     #[test]
     fn test_part_one() {
         let result = part_one(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, Some("dceacbed ".to_string()));
+        assert_eq!(result, Some("dceacbed".to_string()));
     }
 
     #[test]
     fn test_part_two() {
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(result, Some("edebcaac".to_string()));
     }
 }
