@@ -1,6 +1,7 @@
 use std::{collections::HashMap, vec};
 
 use itertools::Itertools;
+use petgraph::visit::Control::Continue;
 
 advent_of_code::solution!(9);
 
@@ -52,6 +53,12 @@ fn get(point: &(usize, usize), grid: &Grid) -> Option<char> {
         .and_then(|line| line.get(point.0).cloned())
 }
 
+fn set(point: &(usize, usize), c: char, grid: &mut Grid) {
+    if let Some(p) = grid.get_mut(point.1).and_then(|line| line.get_mut(point.0)) {
+        *p = c;
+    }
+}
+
 fn add(point: &(usize, usize), x: isize, y: isize) -> (usize, usize) {
     (
         point.0.wrapping_add_signed(x),
@@ -86,12 +93,74 @@ fn neighbours(point: &(usize, usize), grid: &Grid) -> (Vec<(usize, usize)>, bool
     (vec, current != '.' && current != '#')
 }
 
+fn get_shape(point: &(usize, usize), connections: &[((usize, usize), bool)]) -> char {
+    let [a, b] = connections
+        .iter()
+        .map(|p| {
+            (
+                p.0.0.cast_signed().saturating_sub_unsigned(point.0),
+                p.0.1.cast_signed().saturating_sub_unsigned(point.1),
+            )
+        })
+        .collect_array()
+        .unwrap();
+
+    match (a, b) {
+        ((-1, 0), (0, -1)) => 'J',
+        ((1, 0), (0, 1)) => 'F',
+        ((-1, 0), (0, 1)) => '7',
+        ((-1, 0), (1, 0)) => '-',
+        ((1, 0), (0, -1)) => 'L',
+        p => panic!("{:?} unknown", p),
+    }
+}
+
+fn check(point: &(usize, usize), grid: &mut Grid) {
+    if get(point, grid).is_none_or(|c| c != '.') {
+        return;
+    }
+
+    let (nbs, _) = neighbours(point, grid);
+
+    let mut connections = nbs
+        .into_iter()
+        .filter_map(|nb| {
+            let (nbs, required) = neighbours(&nb, grid);
+
+            if !nbs.contains(point) {
+                return None;
+            }
+
+            Some((nb, required))
+        })
+        .collect_vec();
+
+    if connections.len() > 2 {
+        connections = connections.into_iter().filter(|f| f.1).collect_vec();
+    }
+
+    if connections.len() < 2 {
+        return;
+    }
+
+    let shape = get_shape(point, &connections);
+    set(point, shape, grid);
+}
+
 pub fn part_one(input: &str) -> Option<usize> {
-    let grid = parse(input);
+    let mut grid = parse(input);
+
+    check(&(3, 2), &mut grid);
+
+    check(&(0, 0), &mut grid);
+    check(&(2, 0), &mut grid);
+    check(&(1, 0), &mut grid);
+    check(&(4, 0), &mut grid);
+    check(&(5, 0), &mut grid);
+
+    check(&(0, 1), &mut grid);
+
     render(&grid);
-
-    dbg!(neighbours(&(3, 1), &grid));
-
     None
 }
 
