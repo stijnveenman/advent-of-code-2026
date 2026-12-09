@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, vec};
 
 use itertools::Itertools;
 
@@ -47,51 +47,50 @@ fn parse(input: &str) -> Grid {
         .collect_vec()
 }
 
-// ideally we don't alloc here
-fn neighbours(p: (usize, usize), grid: &Grid) -> Vec<(usize, usize)> {
-    let width = grid.first().unwrap().len();
-    let height = grid.len();
-
-    dbg!(width, height);
-
-    (p.0.saturating_sub(1)..=(p.0 + 1).clamp(0, width - 1))
-        .filter(|x| *x != p.0)
-        .map(|x| (x, p.1))
-        .merge(
-            (p.1.saturating_sub(1)..=(p.1 + 1).clamp(0, height - 1))
-                .filter(|y| *y != p.1)
-                .map(|y| (p.0, y)),
-        )
-        .collect_vec()
+fn get(point: &(usize, usize), grid: &Grid) -> Option<char> {
+    grid.get(point.1)
+        .and_then(|line| line.get(point.0).cloned())
 }
 
-fn get(x: usize, y: usize, grid: &Grid) -> Option<char> {
-    grid.get(y).and_then(|line| line.get(x).cloned())
+fn add(point: &(usize, usize), x: isize, y: isize) -> (usize, usize) {
+    (
+        point.0.wrapping_add_signed(x),
+        point.1.wrapping_add_signed(y),
+    )
 }
 
-fn check(x: usize, y: usize, grid: &Grid) {
-    if get(x, y, grid).is_none_or(|c| c != '.') {
-        return;
-    }
-
-    let c = match (
-        get(x.wrapping_sub(1), y, grid),
-        get(x.wrapping_add(1), y, grid),
-        get(x, y.wrapping_sub(1), grid),
-        get(x, y.wrapping_add(1), grid),
-    ) {
-        (None, Some('.'), None, Some('.')) => 'F',
-        p => panic!("{:?}", p),
+fn neighbours(point: &(usize, usize), grid: &Grid) -> (Vec<(usize, usize)>, bool) {
+    let Some(current) = get(point, grid) else {
+        return (vec![], false);
     };
 
-    dbg!(c);
+    let mut vec = match current {
+        '.' => vec![
+            add(point, -1, 0),
+            add(point, 1, 0),
+            add(point, 0, -1),
+            add(point, 0, 1),
+        ],
+        '|' => vec![add(point, 0, -1), add(point, 0, 1)],
+        '-' => vec![add(point, -1, 0), add(point, 1, 0)],
+        'F' => vec![add(point, 1, 0), add(point, 0, 1)],
+        'L' => vec![add(point, 1, 0), add(point, 0, -1)],
+        '7' => vec![add(point, -1, 0), add(point, 0, 1)],
+        'J' => vec![add(point, -1, 0), add(point, 0, -1)],
+        '#' => vec![],
+        c => panic!("{c} unknown"),
+    };
+
+    vec.retain(|point| get(point, grid).is_some_and(|c| c != '#'));
+
+    (vec, current != '.' && current != '#')
 }
 
 pub fn part_one(input: &str) -> Option<usize> {
     let grid = parse(input);
     render(&grid);
 
-    check(0, 0, &grid);
+    dbg!(neighbours(&(3, 1), &grid));
 
     None
 }
