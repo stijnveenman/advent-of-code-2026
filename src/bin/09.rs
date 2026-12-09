@@ -144,10 +144,14 @@ fn get_point_connections(
     Some(connections)
 }
 
-fn check(point: &(usize, usize), grid: &mut Grid) -> bool {
+fn check(point: &(usize, usize), grid: &mut Grid, changes: &mut Vec<(usize, usize)>) -> bool {
     let Some(mut connections) = get_point_connections(point, grid) else {
         return true;
     };
+
+    if connections.len() < 2 {
+        return false;
+    }
 
     if connections.len() > 2 {
         connections = connections.into_iter().filter(|f| f.1).collect_vec();
@@ -172,16 +176,16 @@ fn check(point: &(usize, usize), grid: &mut Grid) -> bool {
     ]
     .iter()
     .for_each(|p| {
-        check(p, grid);
+        check(p, grid, changes);
     });
 
     true
 }
 
-fn repair(grid: &mut Grid) -> bool {
+fn repair(grid: &mut Grid, changes: &mut Vec<(usize, usize)>) -> bool {
     for y in 0..grid.len() {
         for x in 0..grid.first().unwrap().len() {
-            if !check(&(x, y), grid) {
+            if !check(&(x, y), grid, changes) {
                 return false;
             }
         }
@@ -193,57 +197,63 @@ fn repair(grid: &mut Grid) -> bool {
 pub fn part_one(input: &str) -> Option<usize> {
     let mut grid = parse(input);
 
-    repair(&mut grid);
+    repair(&mut grid, &mut Vec::new());
 
     let result = print_cost(&grid);
 
     Some(result)
 }
 
-fn close_loop(grid: &mut Grid) -> Option<Grid> {
+fn close_loop(grid: &mut Grid, changes: &mut Vec<(usize, usize)>) -> bool {
     for y in 0..grid.len() {
         for x in 0..grid.first().unwrap().len() {
-            let Some(connections) = get_point_connections(&(x, y), grid) else {
+            let point = (x, y);
+            let Some(connections) = get_point_connections(&point, grid) else {
                 continue;
             };
 
-            if connections.len() == 3 {
-                for combo in connections.into_iter().combinations(2) {
-                    let mut grid = grid.clone();
+            let head = changes.len();
+            for combo in connections.into_iter().combinations(2) {
+                let shape = get_shape(&point, &combo);
+                set(&point, shape, grid);
+                changes.push(point);
 
-                    let shape = get_shape(&(x, y), &combo);
-                    set(&(x, y), shape, &mut grid);
+                if !repair(grid, changes) {
+                    // println!("\ninvalid grid");
 
-                    if !repair(&mut grid) {
-                        // println!("\ninvalid grid");
-                        // render(&grid);
-                        continue;
+                    while changes.len() > head {
+                        set(&changes.pop().unwrap(), '.', grid);
                     }
 
-                    // println!();
-                    // render(&grid);
-                    if !grid.iter().any(|line| line.contains(&'.')) {
-                        // TODO validate that it actually loops
-                        return Some(grid);
-                    }
+                    continue;
+                }
 
-                    if let Some(grid) = close_loop(&mut grid) {
-                        return Some(grid);
-                    }
+                // println!();
+                // render(&grid);
+                if !grid.iter().any(|line| line.contains(&'.')) {
+                    // TODO validate that it actually loops
+                    return true;
+                }
+
+                if close_loop(grid, changes) {
+                    return true;
                 }
             }
         }
     }
 
-    None
+    false
 }
 
 pub fn part_two(input: &str) -> Option<usize> {
     let mut grid = parse(input);
 
-    repair(&mut grid);
+    repair(&mut grid, &mut Vec::default());
 
-    let grid = close_loop(&mut grid).expect("failed to close loop");
+    assert!(
+        close_loop(&mut grid, &mut Vec::default()),
+        "failed to close loop"
+    );
     let result = print_cost(&grid);
 
     Some(result)
