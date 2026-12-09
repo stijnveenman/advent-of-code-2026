@@ -94,6 +94,8 @@ fn neighbours(point: &(usize, usize), grid: &Grid) -> (Vec<(usize, usize)>, bool
 }
 
 fn get_shape(point: &(usize, usize), connections: &[((usize, usize), bool)]) -> char {
+    debug_assert_eq!(connections.len(), 2);
+
     let [a, b] = connections
         .iter()
         .map(|p| {
@@ -116,14 +118,17 @@ fn get_shape(point: &(usize, usize), connections: &[((usize, usize), bool)]) -> 
     }
 }
 
-fn check(point: &(usize, usize), grid: &mut Grid) {
+fn get_point_connections(
+    point: &(usize, usize),
+    grid: &mut Grid,
+) -> Option<Vec<((usize, usize), bool)>> {
     if get(point, grid).is_none_or(|c| c != '.') {
-        return;
+        return None;
     }
 
     let (nbs, _) = neighbours(point, grid);
 
-    let mut connections = nbs
+    let connections = nbs
         .into_iter()
         .filter_map(|nb| {
             let (nbs, required) = neighbours(&nb, grid);
@@ -136,12 +141,24 @@ fn check(point: &(usize, usize), grid: &mut Grid) {
         })
         .collect_vec();
 
+    Some(connections)
+}
+
+fn check(point: &(usize, usize), grid: &mut Grid) -> bool {
+    let Some(mut connections) = get_point_connections(point, grid) else {
+        return true;
+    };
+
     if connections.len() > 2 {
         connections = connections.into_iter().filter(|f| f.1).collect_vec();
     }
 
     if connections.len() < 2 {
-        return;
+        return true;
+    }
+
+    if connections.len() > 2 {
+        return false;
     }
 
     let shape = get_shape(point, &connections);
@@ -157,31 +174,76 @@ fn check(point: &(usize, usize), grid: &mut Grid) {
     .for_each(|p| {
         check(p, grid);
     });
+
+    true
+}
+
+fn repair(grid: &mut Grid) -> bool {
+    for y in 0..grid.len() {
+        for x in 0..grid.first().unwrap().len() {
+            if !check(&(x, y), grid) {
+                return false;
+            }
+        }
+    }
+
+    true
 }
 
 pub fn part_one(input: &str) -> Option<usize> {
     let mut grid = parse(input);
 
-    for y in 0..grid.len() {
-        for x in 0..grid.first().unwrap().len() {
-            check(&(x, y), &mut grid);
-        }
-    }
+    repair(&mut grid);
 
     let result = print_cost(&grid);
 
     Some(result)
 }
 
-pub fn part_two(input: &str) -> Option<usize> {
-    let mut grid = parse(input);
-
+fn close_loop(grid: &mut Grid) -> Option<Grid> {
     for y in 0..grid.len() {
         for x in 0..grid.first().unwrap().len() {
-            check(&(x, y), &mut grid);
+            let Some(connections) = get_point_connections(&(x, y), grid) else {
+                continue;
+            };
+
+            if connections.len() == 3 {
+                for combo in connections.into_iter().combinations(2) {
+                    let mut grid = grid.clone();
+
+                    let shape = get_shape(&(x, y), &combo);
+                    set(&(x, y), shape, &mut grid);
+
+                    if !repair(&mut grid) {
+                        // println!("\ninvalid grid");
+                        // render(&grid);
+                        continue;
+                    }
+
+                    // println!();
+                    // render(&grid);
+                    if !grid.iter().any(|line| line.contains(&'.')) {
+                        // TODO validate that it actually loops
+                        return Some(grid);
+                    }
+
+                    if let Some(grid) = close_loop(&mut grid) {
+                        return Some(grid);
+                    }
+                }
+            }
         }
     }
 
+    None
+}
+
+pub fn part_two(input: &str) -> Option<usize> {
+    let mut grid = parse(input);
+
+    repair(&mut grid);
+
+    let grid = close_loop(&mut grid).expect("failed to close loop");
     let result = print_cost(&grid);
 
     Some(result)
