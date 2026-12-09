@@ -174,7 +174,17 @@ pub fn part_one(input: &str) -> Option<usize> {
 }
 
 pub fn part_two(input: &str) -> Option<usize> {
-    None
+    let mut grid = parse(input);
+
+    for y in 0..grid.len() {
+        for x in 0..grid.first().unwrap().len() {
+            check(&(x, y), &mut grid);
+        }
+    }
+
+    let result = print_cost(&grid);
+
+    Some(result)
 }
 
 #[cfg(test)]
@@ -207,6 +217,14 @@ mod tests {
     #[test]
     fn test_part_two() {
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(result, Some(662985));
+    }
+
+    #[test]
+    fn test_part_two_large() {
+        let result = part_two(&advent_of_code::template::read_file_part(
+            "examples", DAY, 3,
+        ));
+        assert_eq!(result, Some(2663193));
     }
 }
