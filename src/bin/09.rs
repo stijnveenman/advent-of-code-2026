@@ -1,6 +1,22 @@
+use std::collections::HashMap;
+
 use itertools::Itertools;
 
 advent_of_code::solution!(9);
+
+fn trace_cost(c: char) -> usize {
+    match c {
+        '|' => 2,
+        '-' => 3,
+        'F' => 5,
+        '7' => 7,
+        'L' => 11,
+        'J' => 13,
+        '#' => 0,
+        '.' => 0,
+        c => panic!("trace {c} unknown"),
+    }
+}
 
 fn render(grid: &Vec<Vec<char>>) {
     for line in grid {
@@ -9,7 +25,17 @@ fn render(grid: &Vec<Vec<char>>) {
 }
 
 fn print_cost(grid: &Vec<Vec<char>>) -> usize {
-    0
+    let mut cost = 0;
+
+    for (y, line) in grid.iter().enumerate() {
+        for (x, c) in line.iter().enumerate() {
+            let factor = 1 + y + (x * 1000);
+
+            cost += trace_cost(*c) * factor
+        }
+    }
+
+    cost
 }
 
 fn parse(input: &str) -> Vec<Vec<char>> {
