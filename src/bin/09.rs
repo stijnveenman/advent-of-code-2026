@@ -1,7 +1,6 @@
-use std::{collections::HashMap, vec};
+use std::vec;
 
 use itertools::Itertools;
-use petgraph::visit::Control::Continue;
 
 advent_of_code::solution!(9);
 
@@ -21,6 +20,7 @@ fn trace_cost(c: char) -> usize {
     }
 }
 
+#[allow(dead_code)]
 fn render(grid: &Grid) {
     for line in grid {
         println!("{}", line.iter().join(""));
@@ -106,12 +106,13 @@ fn get_shape(point: &(usize, usize), connections: &[((usize, usize), bool)]) -> 
         .unwrap();
 
     match (a, b) {
-        ((-1, 0), (0, -1)) => 'J',
-        ((1, 0), (0, 1)) => 'F',
-        ((-1, 0), (0, 1)) => '7',
+        ((0, -1), (0, 1)) => '|',
         ((-1, 0), (1, 0)) => '-',
+        ((1, 0), (0, 1)) => 'F',
         ((1, 0), (0, -1)) => 'L',
-        p => panic!("{:?} unknown", p),
+        ((-1, 0), (0, 1)) => '7',
+        ((-1, 0), (0, -1)) => 'J',
+        p => panic!("point: {point:?}: {:?} unknown", p),
     }
 }
 
@@ -145,23 +146,31 @@ fn check(point: &(usize, usize), grid: &mut Grid) {
 
     let shape = get_shape(point, &connections);
     set(point, shape, grid);
+
+    [
+        add(point, -1, 0),
+        add(point, 1, 0),
+        add(point, 0, -1),
+        add(point, 0, 1),
+    ]
+    .iter()
+    .for_each(|p| {
+        check(p, grid);
+    });
 }
 
 pub fn part_one(input: &str) -> Option<usize> {
     let mut grid = parse(input);
 
-    check(&(3, 2), &mut grid);
+    for y in 0..grid.len() {
+        for x in 0..grid.first().unwrap().len() {
+            check(&(x, y), &mut grid);
+        }
+    }
 
-    check(&(0, 0), &mut grid);
-    check(&(2, 0), &mut grid);
-    check(&(1, 0), &mut grid);
-    check(&(4, 0), &mut grid);
-    check(&(5, 0), &mut grid);
+    let result = print_cost(&grid);
 
-    check(&(0, 1), &mut grid);
-
-    render(&grid);
-    None
+    Some(result)
 }
 
 pub fn part_two(input: &str) -> Option<usize> {
