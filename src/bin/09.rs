@@ -1,3 +1,4 @@
+use core::panic;
 use std::vec;
 
 use itertools::Itertools;
@@ -96,26 +97,42 @@ fn neighbours(point: &(usize, usize), grid: &Grid) -> (Vec<(usize, usize)>, bool
 fn get_shape(point: &(usize, usize), connections: &[((usize, usize), bool)]) -> char {
     debug_assert_eq!(connections.len(), 2);
 
-    let [a, b] = connections
-        .iter()
-        .map(|p| {
-            (
-                p.0.0.cast_signed().saturating_sub_unsigned(point.0),
-                p.0.1.cast_signed().saturating_sub_unsigned(point.1),
-            )
-        })
-        .collect_array()
-        .unwrap();
+    let left = add(point, -1, 0);
+    let right = add(point, 1, 0);
+    let up = add(point, 0, -1);
+    let down = add(point, 0, 1);
 
-    match (a, b) {
-        ((0, -1), (0, 1)) => '|',
-        ((-1, 0), (1, 0)) => '-',
-        ((1, 0), (0, 1)) => 'F',
-        ((1, 0), (0, -1)) => 'L',
-        ((-1, 0), (0, 1)) => '7',
-        ((-1, 0), (0, -1)) => 'J',
-        p => panic!("point: {point:?}: {:?} unknown", p),
+    let has = |p: (usize, usize)| connections.iter().any(|p2| p == p2.0);
+
+    // if *point == (1, 3) {
+    //     dbg!(has(left), has(right), has(up), has(down));
+    // }
+
+    if has(left) && has(right) {
+        return '-';
+    } else if has(up) && has(down) {
+        return '|';
+    } else if has(right) && has(down) {
+        return 'F';
+    } else if has(left) && has(down) {
+        return '7';
+    } else if has(right) && has(up) {
+        return 'L';
+    } else if has(left) && has(up) {
+        return 'J';
     }
+
+    panic!("shape unknown for point {point:?} with {connections:?}");
+
+    // match (a, b) {
+    //     ((0, -1), (0, 1)) => '|',
+    //     ((-1, 0), (1, 0)) => '-',
+    //     ((1, 0), (0, 1)) => 'F',
+    //     ((1, 0), (0, -1)) => 'L',
+    //     ((-1, 0), (0, 1)) => '7',
+    //     ((-1, 0), (0, -1)) => 'J',
+    //     p => panic!("point: {point:?}: {:?} unknown", p),
+    // }
 }
 
 fn get_point_connections(
@@ -205,7 +222,40 @@ pub fn part_one(input: &str) -> Option<usize> {
     Some(result)
 }
 
-fn close_loop(grid: &mut Grid, changes: &mut Vec<(usize, usize)>) -> bool {
+fn loop_length(point: &(usize, usize), grid: &Grid, loop_size: usize) -> usize {
+    let mut length = 0;
+
+    let mut previous = *point;
+    let mut current = *point;
+    loop {
+        let next = neighbours(&current, grid)
+            .0
+            .into_iter()
+            .find(|p| *p != current && *p != previous)
+            .unwrap();
+        previous = current;
+        current = next;
+        length += 1;
+
+        // sanity check
+        if length > (loop_size) {
+            println!("----");
+            render(grid);
+            assert!(
+                length <= loop_size,
+                "length {} < loop loop_size {}",
+                length,
+                loop_size
+            );
+        }
+
+        if current == *point {
+            return length;
+        }
+    }
+}
+
+fn close_loop(grid: &mut Grid, loop_size: usize, changes: &mut Vec<(usize, usize)>) -> bool {
     for y in 0..grid.len() {
         for x in 0..grid.first().unwrap().len() {
             let point = (x, y);
@@ -213,15 +263,31 @@ fn close_loop(grid: &mut Grid, changes: &mut Vec<(usize, usize)>) -> bool {
                 continue;
             };
 
+            if connections.len() <= 1 {
+                return false;
+            }
+
+            // TODO:
+            // this is actually the optimal search. as these severely limit options. we should look
+            // from any required changes. this also reduced the chance of finding solutions with
+            // multiple loops
+            let required = connections.iter().filter(|f| f.1).count();
+
             let head = changes.len();
             for combo in connections.into_iter().combinations(2) {
+                if combo.iter().filter(|f| f.1).count() != required {
+                    continue;
+                }
+
                 let shape = get_shape(&point, &combo);
                 set(&point, shape, grid);
                 changes.push(point);
+                // println!("{point:?} : {shape}");
+                // if point == (1, 3) {
+                //     dbg!(combo);
+                // }
 
                 if !repair(grid, changes) {
-                    // println!("\ninvalid grid");
-
                     while changes.len() > head {
                         set(&changes.pop().unwrap(), '.', grid);
                     }
@@ -229,21 +295,31 @@ fn close_loop(grid: &mut Grid, changes: &mut Vec<(usize, usize)>) -> bool {
                     continue;
                 }
 
-                // println!();
-                // render(&grid);
-                if !grid.iter().any(|line| line.contains(&'.')) {
-                    // TODO validate that it actually loops
+                // if !grid.iter().any(|line| line.contains(&'.')) {
+                //     if loop_length(&point, grid, loop_size) != loop_size {
+                //         while changes.len() > head {
+                //             set(&changes.pop().unwrap(), '.', grid);
+                //         }
+                //
+                //         continue;
+                //     }
+                //
+                //     return true;
+                // } else
+                if close_loop(grid, loop_size, changes) {
                     return true;
                 }
 
-                if close_loop(grid, changes) {
-                    return true;
+                while changes.len() > (head) {
+                    set(&changes.pop().unwrap(), '.', grid);
                 }
             }
+
+            return false;
         }
     }
 
-    false
+    loop_length(&(0, 1), grid, loop_size) == loop_size
 }
 
 pub fn part_two(input: &str) -> Option<usize> {
@@ -251,11 +327,17 @@ pub fn part_two(input: &str) -> Option<usize> {
 
     repair(&mut grid, &mut Vec::default());
 
+    let loop_size = grid
+        .iter()
+        .map(|line| line.iter().filter(|c| **c != '#').count())
+        .sum();
+
     assert!(
-        close_loop(&mut grid, &mut Vec::default()),
+        close_loop(&mut grid, loop_size, &mut Vec::default()),
         "failed to close loop"
     );
     let result = print_cost(&grid);
+    // dbg!(loop_length(&(0, 0), &grid));
 
     Some(result)
 }
