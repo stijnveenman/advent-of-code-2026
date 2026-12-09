@@ -65,12 +65,33 @@ fn neighbours(p: (usize, usize), grid: &Grid) -> Vec<(usize, usize)> {
         .collect_vec()
 }
 
+fn get(x: usize, y: usize, grid: &Grid) -> Option<char> {
+    grid.get(y).and_then(|line| line.get(x).cloned())
+}
+
+fn check(x: usize, y: usize, grid: &Grid) {
+    if get(x, y, grid).is_none_or(|c| c != '.') {
+        return;
+    }
+
+    let c = match (
+        get(x.wrapping_sub(1), y, grid),
+        get(x.wrapping_add(1), y, grid),
+        get(x, y.wrapping_sub(1), grid),
+        get(x, y.wrapping_add(1), grid),
+    ) {
+        (None, Some('.'), None, Some('.')) => 'F',
+        p => panic!("{:?}", p),
+    };
+
+    dbg!(c);
+}
+
 pub fn part_one(input: &str) -> Option<usize> {
     let grid = parse(input);
     render(&grid);
 
-    dbg!(neighbours((5, 5), &grid));
-    dbg!(neighbours((0, 0), &grid));
+    check(0, 0, &grid);
 
     None
 }
