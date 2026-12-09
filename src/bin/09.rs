@@ -167,6 +167,7 @@ fn check(point: &(usize, usize), grid: &mut Grid, changes: &mut Vec<(usize, usiz
 
     let shape = get_shape(point, &connections);
     set(point, shape, grid);
+    changes.push(*point);
 
     [
         add(point, -1, 0),
