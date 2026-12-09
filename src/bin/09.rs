@@ -4,6 +4,8 @@ use itertools::Itertools;
 
 advent_of_code::solution!(9);
 
+type Grid = Vec<Vec<char>>;
+
 fn trace_cost(c: char) -> usize {
     match c {
         '|' => 2,
@@ -18,13 +20,13 @@ fn trace_cost(c: char) -> usize {
     }
 }
 
-fn render(grid: &Vec<Vec<char>>) {
+fn render(grid: &Grid) {
     for line in grid {
         println!("{}", line.iter().join(""));
     }
 }
 
-fn print_cost(grid: &Vec<Vec<char>>) -> usize {
+fn print_cost(grid: &Grid) -> usize {
     let mut cost = 0;
 
     for (y, line) in grid.iter().enumerate() {
@@ -38,16 +40,37 @@ fn print_cost(grid: &Vec<Vec<char>>) -> usize {
     cost
 }
 
-fn parse(input: &str) -> Vec<Vec<char>> {
+fn parse(input: &str) -> Grid {
     input
         .lines()
         .map(|line| line.chars().collect_vec())
         .collect_vec()
 }
 
+// ideally we don't alloc here
+fn neighbours(p: (usize, usize), grid: &Grid) -> Vec<(usize, usize)> {
+    let width = grid.first().unwrap().len();
+    let height = grid.len();
+
+    dbg!(width, height);
+
+    (p.0.saturating_sub(1)..=(p.0 + 1).clamp(0, width - 1))
+        .filter(|x| *x != p.0)
+        .map(|x| (x, p.1))
+        .merge(
+            (p.1.saturating_sub(1)..=(p.1 + 1).clamp(0, height - 1))
+                .filter(|y| *y != p.1)
+                .map(|y| (p.0, y)),
+        )
+        .collect_vec()
+}
+
 pub fn part_one(input: &str) -> Option<usize> {
     let grid = parse(input);
     render(&grid);
+
+    dbg!(neighbours((5, 5), &grid));
+    dbg!(neighbours((0, 0), &grid));
 
     None
 }
