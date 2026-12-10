@@ -280,6 +280,7 @@ fn close_loop(grid: &mut Grid, loop_size: usize, changes: &mut Vec<(usize, usize
             }
 
             let head = changes.len();
+            println!("{head}");
             for combo in connections.into_iter().combinations(2) {
                 if combo.iter().filter(|f| f.1).count() != required {
                     continue;
@@ -330,6 +331,10 @@ pub fn part_two(input: &str) -> Option<usize> {
         .iter()
         .map(|line| line.iter().filter(|c| **c != '#').count())
         .sum();
+
+    // the grid contains a lot of 'small' sections. each of which we should solve individually
+    // first, before moving to the next section
+    render(&grid);
 
     assert!(
         close_loop(&mut grid, loop_size, &mut Vec::default()),
