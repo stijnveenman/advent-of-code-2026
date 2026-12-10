@@ -57,7 +57,7 @@ fn neighbours(point: &(usize, usize), grid: &Grid) -> impl Iterator<Item = (usiz
         .filter(|point| get(point, grid).is_some_and(|c| c == '.' || c == 'S'))
 }
 
-fn astar(point: &(usize, usize), grid: &Grid) -> usize {
+fn astar(point: &(usize, usize), grid: &Grid) -> (usize, (usize, usize)) {
     let mut head: BTreeSet<PointDepth> = BTreeSet::from([(0, *point).into()]);
     let mut visited = FxHashSet::default();
     visited.insert(*point);
@@ -65,7 +65,7 @@ fn astar(point: &(usize, usize), grid: &Grid) -> usize {
     while let Some(PointDepth(length, point)) = head.pop_first() {
         for n in neighbours(&point, grid) {
             if get(&n, grid).is_some_and(|c| c == 'S') {
-                return length + 1;
+                return (length + 1, n);
             }
 
             if !visited.contains(&n) {
@@ -78,6 +78,89 @@ fn astar(point: &(usize, usize), grid: &Grid) -> usize {
     panic!("astar failed")
 }
 
+fn cost(lhs: &(usize, usize), rhs: &(usize, usize)) -> usize {
+    (lhs.0.max(rhs.0) - lhs.0.min(rhs.0)) + (lhs.1.max(rhs.1) - lhs.1.min(rhs.1))
+}
+
+#[derive(Debug, PartialEq, PartialOrd, Eq, Ord)]
+/// (expected cost, robot positions, actual cost)
+struct GroupCost(usize, usize, Vec<(usize, usize)>);
+
+impl GroupCost {
+    fn from(
+        robots: Vec<(usize, usize)>,
+        targets: &[(usize, usize)],
+        actual_cost: usize,
+    ) -> GroupCost {
+        let cost = robots
+            .iter()
+            .zip(targets.iter())
+            .map(|(a, b)| cost(a, b))
+            .min()
+            .unwrap();
+
+        GroupCost(cost + actual_cost, actual_cost, robots)
+    }
+}
+
+fn can_move_group(robots: &[(usize, usize)], grid: &Grid, x: isize, y: isize) -> bool {
+    robots.iter().any(|robot| {
+        let Some(c) = get(&add(robot, x, y), grid) else {
+            return false;
+        };
+
+        c != '#'
+    })
+}
+
+fn move_group(robots: &[(usize, usize)], grid: &Grid, x: isize, y: isize) -> Vec<(usize, usize)> {
+    robots
+        .iter()
+        .map(|robot| {
+            let next = add(robot, x, y);
+
+            if get(&next, grid).is_some_and(|c| c != '#') {
+                return next;
+            }
+
+            *robot
+        })
+        .collect_vec()
+}
+
+#[allow(dead_code)]
+fn render_robots(robots: &[(usize, usize)]) {
+    println!("{}", robots.iter().map(|r| format!("{r:?}")).join(","))
+}
+
+fn group_offsets(
+    robots: &[(usize, usize)],
+    grid: &Grid,
+) -> impl Iterator<Item = &'static (isize, isize)> {
+    NEIGHBOUR_OFFSETS
+        .iter()
+        .filter(|point| can_move_group(robots, grid, point.0, point.1))
+}
+
+fn dijkstra(robots: &[(usize, usize)], targets: &[(usize, usize)], grid: &Grid) -> usize {
+    let mut head: BTreeSet<GroupCost> =
+        BTreeSet::from([GroupCost::from(robots.to_vec(), targets, 0)]);
+
+    while let Some(GroupCost(length, actual_cost, robots)) = head.pop_first() {
+        for offset in group_offsets(&robots, grid) {
+            let next = move_group(&robots, grid, offset.0, offset.1);
+
+            if next == targets {
+                return length + 1;
+            }
+
+            head.insert(GroupCost::from(next, targets, actual_cost + 1));
+        }
+    }
+
+    panic!("dijkstra failed")
+}
+
 fn solve_region(input: &str) -> usize {
     let grid = parse(input);
 
@@ -85,7 +168,7 @@ fn solve_region(input: &str) -> usize {
         .filter(|point| get(point, &grid).is_some_and(|c| c == '@'))
         .collect_vec();
 
-    robots.iter().map(|robot| astar(robot, &grid)).sum()
+    robots.iter().map(|robot| astar(robot, &grid).0).sum()
 }
 
 fn solve_broadcast(input: &str) -> usize {
@@ -95,7 +178,12 @@ fn solve_broadcast(input: &str) -> usize {
         .filter(|point| get(point, &grid).is_some_and(|c| c == '@'))
         .collect_vec();
 
-    robots.iter().map(|robot| astar(robot, &grid)).sum()
+    let targets = robots
+        .iter()
+        .map(|robot| astar(robot, &grid).1)
+        .collect_vec();
+
+    dijkstra(&robots, &targets, &grid)
 }
 
 pub fn part_one(input: &str) -> Option<usize> {
