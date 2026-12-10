@@ -1,7 +1,6 @@
 use core::panic;
 use std::{collections::VecDeque, vec};
 
-use advent_of_code::solution;
 use itertools::Itertools;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -232,7 +231,8 @@ fn loop_length(point: &Point, grid: &Grid, loop_size: usize) -> Option<usize> {
     let mut previous = *point;
     let mut current = *point;
     loop {
-        if get(&current, grid) == Some('.') {
+        let c = get(&current, grid);
+        if c == Some('.') || c == Some('x') {
             return None;
         }
 
@@ -376,6 +376,10 @@ fn solve_section(
             set(&changes.pop().unwrap(), 'x', grid);
         }
     }
+
+    while changes.len() > head {
+        set(&changes.pop().unwrap(), 'x', grid);
+    }
 }
 
 fn floodfill(point: &Point, grid: &mut Grid) -> FxHashSet<(usize, usize)> {
@@ -412,10 +416,10 @@ fn find_sections(grid: &mut Grid) -> Vec<FxHashSet<Point>> {
     sections
 }
 
-fn solve_sections(grid: &mut Grid) -> Vec<Vec<FxHashMap<Point, char>>> {
+fn solve_sections(grid: &mut Grid, loop_size: usize) -> Vec<Vec<FxHashMap<Point, char>>> {
     let sections = find_sections(grid);
 
-    sections
+    let mut sections = sections
         .into_iter()
         .map(|section| {
             let mut solutions = Vec::default();
@@ -431,7 +435,15 @@ fn solve_sections(grid: &mut Grid) -> Vec<Vec<FxHashMap<Point, char>>> {
             solutions
         })
         .sorted_by_key(|k| -(k.len() as isize))
-        .collect_vec()
+        .collect_vec();
+
+    if sections.len() > 1 {
+        for section in &mut sections {
+            prune_section_loop(grid, section, loop_size);
+        }
+    }
+
+    sections
 }
 
 fn set_solution(grid: &mut Grid, section: &FxHashMap<Point, char>) {
@@ -448,9 +460,7 @@ fn solve_with_sections(
     let solutions = &sections[0];
     let remaining = &sections[1..];
 
-    let mut i = 0;
     for solution in solutions {
-        i += 1;
         set_solution(grid, solution);
 
         if remaining.is_empty() {
@@ -458,17 +468,51 @@ fn solve_with_sections(
                 return true;
             }
         } else {
-            if solve_with_sections(grid, remaining, loop_size) {
+            if !section_starts_loop(grid, solution, loop_size)
+                && solve_with_sections(grid, remaining, loop_size)
+            {
                 return true;
             }
-        }
-
-        if solutions.len() > 600 {
-            println!("{}/{}", i, solutions.len());
         }
     }
 
     false
+}
+
+fn section_starts_loop(grid: &Grid, solution: &FxHashMap<Point, char>, loop_size: usize) -> bool {
+    for p in solution.keys() {
+        if loop_length(p, grid, loop_size).is_some() {
+            return true;
+        }
+    }
+
+    false
+}
+
+fn prune_section_loop(
+    grid: &mut Grid,
+    section: &mut Vec<FxHashMap<Point, char>>,
+    loop_size: usize,
+) {
+    let mut i = 0;
+    section.retain(|solution| {
+        set_solution(grid, solution);
+
+        if section_starts_loop(grid, solution, loop_size) {
+            i += 1;
+            return false;
+        }
+
+        true
+    });
+
+    for p in section
+        .first()
+        .expect("should always retain 1 solution")
+        .keys()
+    {
+        set(p, 'x', grid);
+    }
 }
 
 pub fn part_two(input: &str) -> Option<usize> {
@@ -484,7 +528,15 @@ pub fn part_two(input: &str) -> Option<usize> {
     // render(&grid);
 
     // TODO: if search time is still to big, look at preemptively finding loops from sections
-    let sections = solve_sections(&mut grid);
+    let mut sections = solve_sections(&mut grid, loop_size);
+
+    sections.retain(|section| {
+        if section.len() == 1 {
+            set_solution(&mut grid, section.first().unwrap());
+            return false;
+        }
+        true
+    });
 
     assert!(solve_with_sections(&mut grid, &sections, loop_size));
 
