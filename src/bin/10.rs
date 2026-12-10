@@ -88,6 +88,16 @@ fn solve_region(input: &str) -> usize {
     robots.iter().map(|robot| astar(robot, &grid)).sum()
 }
 
+fn solve_broadcast(input: &str) -> usize {
+    let grid = parse(input);
+
+    let robots = points(&grid)
+        .filter(|point| get(point, &grid).is_some_and(|c| c == '@'))
+        .collect_vec();
+
+    robots.iter().map(|robot| astar(robot, &grid)).sum()
+}
+
 pub fn part_one(input: &str) -> Option<usize> {
     let inputs = input.split("\n\n").collect_vec();
 
@@ -95,7 +105,9 @@ pub fn part_one(input: &str) -> Option<usize> {
 }
 
 pub fn part_two(input: &str) -> Option<usize> {
-    None
+    let inputs = input.split("\n\n").collect_vec();
+
+    Some(inputs.into_iter().map(solve_broadcast).product())
 }
 
 #[cfg(test)]
@@ -133,8 +145,32 @@ mod tests {
     }
 
     #[test]
+    fn test_part_two_one() {
+        let result = part_two(&advent_of_code::template::read_file_part(
+            "examples", DAY, 1,
+        ));
+        assert_eq!(result, Some(21));
+    }
+
+    #[test]
+    fn test_part_two_two() {
+        let result = part_two(&advent_of_code::template::read_file_part(
+            "examples", DAY, 2,
+        ));
+        assert_eq!(result, Some(16));
+    }
+
+    #[test]
+    fn test_part_two_three() {
+        let result = part_two(&advent_of_code::template::read_file_part(
+            "examples", DAY, 3,
+        ));
+        assert_eq!(result, Some(34));
+    }
+
+    #[test]
     fn test_part_two() {
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(result, Some(21 * 16 * 34));
     }
 }
