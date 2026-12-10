@@ -1,11 +1,14 @@
 use core::panic;
-use std::vec;
+use std::{collections::VecDeque, vec};
 
+use advent_of_code::solution;
 use itertools::Itertools;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 advent_of_code::solution!(9);
 
 type Grid = Vec<Vec<char>>;
+type Point = (usize, usize);
 
 fn trace_cost(c: char) -> usize {
     match c {
@@ -49,31 +52,31 @@ fn parse(input: &str) -> Grid {
         .collect_vec()
 }
 
-fn get(point: &(usize, usize), grid: &Grid) -> Option<char> {
+fn get(point: &Point, grid: &Grid) -> Option<char> {
     grid.get(point.1)
         .and_then(|line| line.get(point.0).cloned())
 }
 
-fn set(point: &(usize, usize), c: char, grid: &mut Grid) {
+fn set(point: &Point, c: char, grid: &mut Grid) {
     if let Some(p) = grid.get_mut(point.1).and_then(|line| line.get_mut(point.0)) {
         *p = c;
     }
 }
 
-fn add(point: &(usize, usize), x: isize, y: isize) -> (usize, usize) {
+fn add(point: &Point, x: isize, y: isize) -> (usize, usize) {
     (
         point.0.wrapping_add_signed(x),
         point.1.wrapping_add_signed(y),
     )
 }
 
-fn neighbours(point: &(usize, usize), grid: &Grid) -> (Vec<(usize, usize)>, bool) {
+fn neighbours(point: &Point, grid: &Grid) -> (Vec<(usize, usize)>, bool) {
     let Some(current) = get(point, grid) else {
         return (vec![], false);
     };
 
     let mut vec = match current {
-        '.' => vec![
+        '.' | 'x' => vec![
             add(point, -1, 0),
             add(point, 1, 0),
             add(point, 0, -1),
@@ -91,10 +94,10 @@ fn neighbours(point: &(usize, usize), grid: &Grid) -> (Vec<(usize, usize)>, bool
 
     vec.retain(|point| get(point, grid).is_some_and(|c| c != '#'));
 
-    (vec, current != '.' && current != '#')
+    (vec, current != '.' && current != '#' && current != 'x')
 }
 
-fn get_shape(point: &(usize, usize), connections: &[((usize, usize), bool)]) -> char {
+fn get_shape(point: &Point, connections: &[((usize, usize), bool)]) -> char {
     debug_assert_eq!(connections.len(), 2);
 
     let left = add(point, -1, 0);
@@ -102,7 +105,7 @@ fn get_shape(point: &(usize, usize), connections: &[((usize, usize), bool)]) -> 
     let up = add(point, 0, -1);
     let down = add(point, 0, 1);
 
-    let has = |p: (usize, usize)| connections.iter().any(|p2| p == p2.0);
+    let has = |p: Point| connections.iter().any(|p2| p == p2.0);
 
     // if *point == (1, 3) {
     //     dbg!(has(left), has(right), has(up), has(down));
@@ -135,11 +138,8 @@ fn get_shape(point: &(usize, usize), connections: &[((usize, usize), bool)]) -> 
     // }
 }
 
-fn get_point_connections(
-    point: &(usize, usize),
-    grid: &mut Grid,
-) -> Option<Vec<((usize, usize), bool)>> {
-    if get(point, grid).is_none_or(|c| c != '.') {
+fn get_point_connections(point: &Point, grid: &mut Grid) -> Option<Vec<(Point, bool)>> {
+    if get(point, grid).is_none_or(|c| c != '.' && c != 'x') {
         return None;
     }
 
@@ -161,7 +161,7 @@ fn get_point_connections(
     Some(connections)
 }
 
-fn check(point: &(usize, usize), grid: &mut Grid, changes: &mut Vec<(usize, usize)>) -> bool {
+fn check(point: &Point, grid: &mut Grid, changes: &mut Vec<(usize, usize)>) -> bool {
     let Some(mut connections) = get_point_connections(point, grid) else {
         return true;
     };
@@ -189,7 +189,7 @@ fn check(point: &(usize, usize), grid: &mut Grid, changes: &mut Vec<(usize, usiz
     check_from(point, grid, changes)
 }
 
-fn check_from(point: &(usize, usize), grid: &mut Grid, changes: &mut Vec<(usize, usize)>) -> bool {
+fn check_from(point: &Point, grid: &mut Grid, changes: &mut Vec<(usize, usize)>) -> bool {
     for p in [
         add(point, -1, 0),
         add(point, 1, 0),
@@ -204,7 +204,7 @@ fn check_from(point: &(usize, usize), grid: &mut Grid, changes: &mut Vec<(usize,
     true
 }
 
-fn repair(grid: &mut Grid, changes: &mut Vec<(usize, usize)>) -> bool {
+fn repair(grid: &mut Grid, changes: &mut Vec<Point>) -> bool {
     for y in 0..grid.len() {
         for x in 0..grid.first().unwrap().len() {
             if !check(&(x, y), grid, changes) {
@@ -226,7 +226,7 @@ pub fn part_one(input: &str) -> Option<usize> {
     Some(result)
 }
 
-fn loop_length(point: &(usize, usize), grid: &Grid, loop_size: usize) -> Option<usize> {
+fn loop_length(point: &Point, grid: &Grid, loop_size: usize) -> Option<usize> {
     let mut length = 0;
 
     let mut previous = *point;
@@ -262,7 +262,7 @@ fn loop_length(point: &(usize, usize), grid: &Grid, loop_size: usize) -> Option<
     }
 }
 
-fn close_loop(grid: &mut Grid, loop_size: usize, changes: &mut Vec<(usize, usize)>) -> bool {
+fn close_loop(grid: &mut Grid, loop_size: usize, changes: &mut Vec<Point>) -> bool {
     for y in 0..grid.len() {
         for x in 0..grid.first().unwrap().len() {
             let point = (x, y);
@@ -322,28 +322,140 @@ fn close_loop(grid: &mut Grid, loop_size: usize, changes: &mut Vec<(usize, usize
     loop_length(&(0, 1), grid, loop_size).is_some_and(|length| length == loop_size)
 }
 
+fn solve_section(
+    point: &Point,
+    grid: &mut Grid,
+    section: &FxHashSet<Point>,
+    changes: &mut Vec<Point>,
+    solutions: &mut Vec<FxHashMap<Point, char>>,
+) {
+    let Some(connections) = get_point_connections(point, grid) else {
+        return;
+    };
+
+    let required = connections.iter().filter(|f| f.1).count();
+    // if required == 0 {
+    //     panic!("{point:?}");
+    //     return;
+    // }
+
+    let head = changes.len();
+
+    for combo in connections.into_iter().combinations(2) {
+        if combo.iter().filter(|f| f.1).count() != required {
+            continue;
+        }
+
+        let shape = get_shape(point, &combo);
+        set(point, shape, grid);
+        changes.push(*point);
+
+        if !check_from(point, grid, changes) {
+            while changes.len() > head {
+                set(&changes.pop().unwrap(), 'x', grid);
+            }
+
+            continue;
+        }
+
+        if let Some(next) = section
+            .iter()
+            .find(|p| get(p, grid).is_some_and(|c| c == 'x'))
+        {
+            solve_section(next, grid, section, changes, solutions);
+        } else {
+            let solution: FxHashMap<Point, char> = section
+                .iter()
+                .map(|p| (*p, get(p, grid).unwrap()))
+                .collect();
+
+            solutions.push(solution);
+        }
+
+        while changes.len() > head {
+            set(&changes.pop().unwrap(), 'x', grid);
+        }
+    }
+}
+
+fn floodfill(point: &Point, grid: &mut Grid) -> FxHashSet<(usize, usize)> {
+    let mut deq = VecDeque::from([*point]);
+    let mut visited = FxHashSet::default();
+
+    while let Some(point) = deq.pop_back() {
+        for point in neighbours(&point, grid).0 {
+            if get(&point, grid).is_none_or(|c| c != '.') {
+                continue;
+            }
+
+            set(&point, 'x', grid);
+
+            deq.push_back(point);
+            visited.insert(point);
+        }
+    }
+
+    visited
+}
+
+fn find_sections(grid: &mut Grid) -> Vec<FxHashSet<Point>> {
+    let mut sections = Vec::default();
+    for x in 0..grid.first().unwrap().len() {
+        for y in 0..grid.len() {
+            if get(&(x, y), grid).unwrap() == '.' {
+                let section = floodfill(&(x, y), grid);
+                sections.push(section);
+            }
+        }
+    }
+
+    sections
+}
+
+fn solve_sections(grid: &mut Grid) -> Vec<Vec<FxHashMap<Point, char>>> {
+    let sections = find_sections(grid);
+    println!("sections {}", sections.len());
+
+    sections
+        .into_iter()
+        .map(|section| {
+            let mut solutions = Vec::default();
+            solve_section(
+                section.iter().next().unwrap(),
+                grid,
+                &section,
+                &mut Vec::default(),
+                &mut solutions,
+            );
+
+            debug_assert!(!solutions.is_empty());
+            solutions
+        })
+        .sorted_by_key(|k| k.len())
+        .collect_vec()
+}
+
 pub fn part_two(input: &str) -> Option<usize> {
     let mut grid = parse(input);
 
     repair(&mut grid, &mut Vec::default());
 
-    let loop_size = grid
-        .iter()
-        .map(|line| line.iter().filter(|c| **c != '#').count())
-        .sum();
+    // let loop_size = grid
+    //     .iter()
+    //     .map(|line| line.iter().filter(|c| **c != '#').count())
+    //     .sum();
 
     // the grid contains a lot of 'small' sections. each of which we should solve individually
     // first, before moving to the next section
     render(&grid);
 
-    assert!(
-        close_loop(&mut grid, loop_size, &mut Vec::default()),
-        "failed to close loop"
-    );
-    let result = print_cost(&grid);
-    // dbg!(loop_length(&(0, 0), &grid));
+    // TODO: if search time is still to big, look at preemptively finding loops from sections
+    let sections = solve_sections(&mut grid);
+    for s in sections {
+        println!("solutions: {}", s.len());
+    }
 
-    Some(result)
+    todo!();
 }
 
 #[cfg(test)]
