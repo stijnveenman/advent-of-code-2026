@@ -186,16 +186,20 @@ fn check(point: &(usize, usize), grid: &mut Grid, changes: &mut Vec<(usize, usiz
     set(point, shape, grid);
     changes.push(*point);
 
-    [
+    check_from(point, grid, changes)
+}
+
+fn check_from(point: &(usize, usize), grid: &mut Grid, changes: &mut Vec<(usize, usize)>) -> bool {
+    for p in [
         add(point, -1, 0),
         add(point, 1, 0),
         add(point, 0, -1),
         add(point, 0, 1),
-    ]
-    .iter()
-    .for_each(|p| {
-        check(p, grid, changes);
-    });
+    ] {
+        if !check(&p, grid, changes) {
+            return false;
+        }
+    }
 
     true
 }
@@ -222,17 +226,20 @@ pub fn part_one(input: &str) -> Option<usize> {
     Some(result)
 }
 
-fn loop_length(point: &(usize, usize), grid: &Grid, loop_size: usize) -> usize {
+fn loop_length(point: &(usize, usize), grid: &Grid, loop_size: usize) -> Option<usize> {
     let mut length = 0;
 
     let mut previous = *point;
     let mut current = *point;
     loop {
+        if get(&current, grid) == Some('.') {
+            return None;
+        }
+
         let next = neighbours(&current, grid)
             .0
             .into_iter()
-            .find(|p| *p != current && *p != previous)
-            .unwrap();
+            .find(|p| *p != current && *p != previous)?;
         previous = current;
         current = next;
         length += 1;
@@ -250,7 +257,7 @@ fn loop_length(point: &(usize, usize), grid: &Grid, loop_size: usize) -> usize {
         }
 
         if current == *point {
-            return length;
+            return Some(length);
         }
     }
 }
@@ -263,15 +270,14 @@ fn close_loop(grid: &mut Grid, loop_size: usize, changes: &mut Vec<(usize, usize
                 continue;
             };
 
-            if connections.len() <= 1 {
-                return false;
-            }
-
             // TODO:
             // this is actually the optimal search. as these severely limit options. we should look
             // from any required changes. this also reduced the chance of finding solutions with
             // multiple loops
             let required = connections.iter().filter(|f| f.1).count();
+            if required == 0 {
+                continue;
+            }
 
             let head = changes.len();
             for combo in connections.into_iter().combinations(2) {
@@ -282,12 +288,8 @@ fn close_loop(grid: &mut Grid, loop_size: usize, changes: &mut Vec<(usize, usize
                 let shape = get_shape(&point, &combo);
                 set(&point, shape, grid);
                 changes.push(point);
-                // println!("{point:?} : {shape}");
-                // if point == (1, 3) {
-                //     dbg!(combo);
-                // }
 
-                if !repair(grid, changes) {
+                if !check_from(&point, grid, changes) {
                     while changes.len() > head {
                         set(&changes.pop().unwrap(), '.', grid);
                     }
@@ -295,17 +297,14 @@ fn close_loop(grid: &mut Grid, loop_size: usize, changes: &mut Vec<(usize, usize
                     continue;
                 }
 
-                // if !grid.iter().any(|line| line.contains(&'.')) {
-                //     if loop_length(&point, grid, loop_size) != loop_size {
-                //         while changes.len() > head {
-                //             set(&changes.pop().unwrap(), '.', grid);
-                //         }
-                //
-                //         continue;
-                //     }
-                //
-                //     return true;
-                // } else
+                if loop_length(&point, grid, loop_size).is_some_and(|length| length != loop_size) {
+                    while changes.len() > (head) {
+                        set(&changes.pop().unwrap(), '.', grid);
+                    }
+
+                    continue;
+                }
+
                 if close_loop(grid, loop_size, changes) {
                     return true;
                 }
@@ -319,7 +318,7 @@ fn close_loop(grid: &mut Grid, loop_size: usize, changes: &mut Vec<(usize, usize
         }
     }
 
-    loop_length(&(0, 1), grid, loop_size) == loop_size
+    loop_length(&(0, 1), grid, loop_size).is_some_and(|length| length == loop_size)
 }
 
 pub fn part_two(input: &str) -> Option<usize> {
