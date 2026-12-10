@@ -414,7 +414,6 @@ fn find_sections(grid: &mut Grid) -> Vec<FxHashSet<Point>> {
 
 fn solve_sections(grid: &mut Grid) -> Vec<Vec<FxHashMap<Point, char>>> {
     let sections = find_sections(grid);
-    println!("sections {}", sections.len());
 
     sections
         .into_iter()
@@ -431,8 +430,45 @@ fn solve_sections(grid: &mut Grid) -> Vec<Vec<FxHashMap<Point, char>>> {
             debug_assert!(!solutions.is_empty());
             solutions
         })
-        .sorted_by_key(|k| k.len())
+        .sorted_by_key(|k| -(k.len() as isize))
         .collect_vec()
+}
+
+fn set_solution(grid: &mut Grid, section: &FxHashMap<Point, char>) {
+    for (point, c) in section {
+        set(point, *c, grid);
+    }
+}
+
+fn solve_with_sections(
+    grid: &mut Grid,
+    sections: &[Vec<FxHashMap<Point, char>>],
+    loop_size: usize,
+) -> bool {
+    let solutions = &sections[0];
+    let remaining = &sections[1..];
+
+    let mut i = 0;
+    for solution in solutions {
+        i += 1;
+        set_solution(grid, solution);
+
+        if remaining.is_empty() {
+            if loop_length(&(0, 1), grid, loop_size).is_some_and(|length| length == loop_size) {
+                return true;
+            }
+        } else {
+            if solve_with_sections(grid, remaining, loop_size) {
+                return true;
+            }
+        }
+
+        if solutions.len() > 600 {
+            println!("{}/{}", i, solutions.len());
+        }
+    }
+
+    false
 }
 
 pub fn part_two(input: &str) -> Option<usize> {
@@ -440,22 +476,19 @@ pub fn part_two(input: &str) -> Option<usize> {
 
     repair(&mut grid, &mut Vec::default());
 
-    // let loop_size = grid
-    //     .iter()
-    //     .map(|line| line.iter().filter(|c| **c != '#').count())
-    //     .sum();
+    let loop_size = grid
+        .iter()
+        .map(|line| line.iter().filter(|c| **c != '#').count())
+        .sum();
 
-    // the grid contains a lot of 'small' sections. each of which we should solve individually
-    // first, before moving to the next section
-    render(&grid);
+    // render(&grid);
 
     // TODO: if search time is still to big, look at preemptively finding loops from sections
     let sections = solve_sections(&mut grid);
-    for s in sections {
-        println!("solutions: {}", s.len());
-    }
 
-    todo!();
+    assert!(solve_with_sections(&mut grid, &sections, loop_size));
+
+    Some(print_cost(&grid))
 }
 
 #[cfg(test)]
