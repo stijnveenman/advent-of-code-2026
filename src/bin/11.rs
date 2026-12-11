@@ -1,20 +1,39 @@
-use std::cmp::Ordering;
+use std::{cmp::Ordering, fmt::Debug};
 
 use itertools::Itertools;
 
 advent_of_code::solution!(11);
 
-#[derive(Debug)]
 enum Insruction {
     AccPlus(isize),
     MinusAcc(isize),
 }
 
-#[derive(Debug)]
 struct Condition(isize, Ordering);
 
-#[derive(Debug)]
 struct Line(Insruction, Option<Condition>);
+
+impl Debug for Line {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.0 {
+            Insruction::AccPlus(i) => write!(f, "acc   + {i:<5}")?,
+            Insruction::MinusAcc(i) => write!(f, "{i:<5} - acc  ")?,
+        };
+
+        if let Some(c) = &self.1 {
+            write!(
+                f,
+                "{} {:<5}",
+                if c.1 == Ordering::Greater { '>' } else { '<' },
+                c.0
+            )?;
+        } else {
+            write!(f, "       ")?;
+        }
+
+        Ok(())
+    }
+}
 
 fn parse(input: &str) -> Vec<Line> {
     input
@@ -50,17 +69,24 @@ fn parse(input: &str) -> Vec<Line> {
 }
 
 fn solve_with(mut accumulator: isize, input: &[Line]) -> isize {
-    for Line(instruction, condition) in input {
+    println!("\n{accumulator}");
+    for line in input {
+        print!("{accumulator:<5} = {:?} = ", line);
+        let Line(instruction, condition) = line;
+
         if let Some(condition) = condition
             && accumulator.cmp(&condition.0) != condition.1
         {
+            println!("x");
             continue;
         }
 
         accumulator = match instruction {
             Insruction::AccPlus(i) => accumulator + i,
             Insruction::MinusAcc(i) => i - accumulator,
-        }
+        };
+
+        println!("{accumulator}");
     }
     accumulator
 }
@@ -75,6 +101,10 @@ pub fn part_one(input: &str) -> Option<isize> {
 
 pub fn part_two(input: &str) -> Option<isize> {
     let input = parse(input);
+
+    solve_with(422, &input);
+    solve_with(423, &input);
+    solve_with(424, &input);
 
     None
 }
