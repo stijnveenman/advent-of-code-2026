@@ -1,16 +1,19 @@
-use std::cmp::Ordering;
+use std::{cmp::Ordering, collections::BTreeMap};
 
 use itertools::Itertools;
 
 advent_of_code::solution!(11, 2);
 
+#[derive(Debug)]
 enum Insruction {
     AccPlus(isize),
     MinusAcc(isize),
 }
 
+#[derive(Debug)]
 struct Condition(isize, Ordering);
 
+#[derive(Debug)]
 struct Line(Insruction, Option<Condition>);
 
 fn parse(input: &str) -> Vec<Line> {
@@ -64,12 +67,12 @@ fn solve_normalized(lhs: (isize, isize), accumulator: isize) -> isize {
 
 fn solve_with(mut accumulator: isize, input: &[Line]) -> isize {
     for line in input {
-        // print!("{accumulator:<5} = {:?} = ", line);
         let Line(instruction, condition) = line;
 
         if let Some(condition) = condition
             && accumulator.cmp(&condition.0) != condition.1
         {
+            println!("{line:?}");
             continue;
         }
 
@@ -77,20 +80,69 @@ fn solve_with(mut accumulator: isize, input: &[Line]) -> isize {
             Insruction::AccPlus(i) => accumulator + i,
             Insruction::MinusAcc(i) => i - accumulator,
         };
+
+        println!("{accumulator}");
     }
     accumulator
 }
 
+fn build_sections(lines: &[Line]) -> BTreeMap<isize, (isize, isize)> {
+    // any key marks the start of it's range, the value is the function to calculate the result, so
+    // for any point, find the previous point and use that function
+    let mut map = BTreeMap::from([(isize::MIN, (1, 0))]);
+
+    for line in lines {
+        let iter = match line.1 {
+            None => map.range_mut(..),
+            Some(Condition(from, Ordering::Less)) => {
+                if !map.contains_key(&from) {
+                    let point = map.range(..from).next_back().unwrap();
+                    map.insert(from, *point.1);
+                }
+
+                map.range_mut(..from)
+            }
+            Some(Condition(from, Ordering::Greater)) => {
+                let from = from + 1;
+                if !map.contains_key(&from) {
+                    let point = map.range(..from).next_back().unwrap();
+                    map.insert(from, *point.1);
+                }
+
+                for i in map.range_mut(from..) {
+                    println!("{line:?} {}", i.0);
+                }
+
+                map.range_mut(from..)
+            }
+            _ => panic!(),
+        };
+
+        let n = normalise(&line.0);
+        for i in iter {
+            *i.1 = merge(*i.1, n);
+        }
+    }
+
+    map
+}
+
 pub fn part_one(input: &str) -> Option<isize> {
     let input = parse(input);
+    let map = build_sections(&input);
 
     let accumulator = solve_with(2026, &input);
+
+    let function = map.range(..2026).next_back().unwrap();
+    assert_eq!(solve_normalized(*function.1, 2026), accumulator);
 
     Some(accumulator)
 }
 
 pub fn part_two(input: &str) -> Option<usize> {
     let input = parse(input);
+
+    let sections = build_sections(&input);
 
     None
 }
