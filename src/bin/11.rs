@@ -46,6 +46,22 @@ fn parse(input: &str) -> Vec<Line> {
         .collect_vec()
 }
 
+fn merge(lhs: (isize, isize), rhs: (isize, isize)) -> (isize, isize) {
+    let lhs = (lhs.0 * rhs.0, lhs.1 * rhs.0);
+    (lhs.0, lhs.1 + rhs.1)
+}
+
+fn normalise(line: &Insruction) -> (isize, isize) {
+    match line {
+        Insruction::AccPlus(acc) => (1, *acc),
+        Insruction::MinusAcc(acc) => (-1, *acc),
+    }
+}
+
+fn solve_normalized(lhs: (isize, isize), accumulator: isize) -> isize {
+    lhs.0 * accumulator + lhs.1
+}
+
 fn solve_with(mut accumulator: isize, input: &[Line]) -> isize {
     for line in input {
         // print!("{accumulator:<5} = {:?} = ", line);
@@ -93,5 +109,24 @@ mod tests {
     fn test_part_two() {
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
         assert_eq!(result, Some(40));
+    }
+
+    #[test]
+    fn test_normalise_merge() {
+        // an input without any if
+        let input = advent_of_code::template::read_file("examples", DAY)
+            .lines()
+            .map(|line| line.split("if").next().unwrap().trim())
+            .join("\n");
+
+        let input = parse(&input);
+
+        let normalized = input
+            .iter()
+            .fold((1, 0), |lhs, rhs| merge(lhs, normalise(&rhs.0)));
+
+        let result = solve_normalized(normalized, 2026);
+
+        assert_eq!(result, solve_with(2026, &input))
     }
 }
