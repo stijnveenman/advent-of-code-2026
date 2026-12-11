@@ -72,7 +72,6 @@ fn solve_with(mut accumulator: isize, input: &[Line]) -> isize {
         if let Some(condition) = condition
             && accumulator.cmp(&condition.0) != condition.1
         {
-            println!("{line:?}");
             continue;
         }
 
@@ -127,14 +126,90 @@ fn build_sections(lines: &[Line]) -> BTreeMap<isize, (isize, isize)> {
     map
 }
 
+fn build_split(lines: &[Line]) {
+    let mut current_sections = Vec::from([(isize::MIN..=isize::MAX, (1isize, 0isize))]);
+    let mut new_sections = Vec::new();
+
+    for line in lines {
+        let normalized = normalise(&line.0);
+
+        for section in current_sections.iter_mut() {
+            let merged = merge(section.1, normalized);
+
+            match line.1 {
+                None => section.1 = merged,
+                Some(Condition(at, ordering)) => match ordering {
+                    Ordering::Equal => panic!(),
+                    Ordering::Less => {
+                        println!("{line:?}");
+                        let split_at = solve_normalized(section.1, at);
+                        if !section.0.contains(&split_at) {
+                            if split_at > *section.0.end() {
+                                section.1 = merged;
+                            }
+                            continue;
+                        }
+                        dbg!(split_at);
+
+                        dbg!(section.1.0);
+                        new_sections.push(((*section.0.start()..=split_at), section.1));
+
+                        section.0 = (split_at + 1)..=*section.0.end();
+                        section.1 = merged;
+                    }
+                    Ordering::Greater => {
+                        println!("{line:?}");
+                        let split_at = solve_normalized(section.1, at);
+                        if !section.0.contains(&split_at) {
+                            if split_at < *section.0.start() {
+                                section.1 = merged;
+                            }
+                            continue;
+                        }
+                        // if !section.0.contains(&split_at) {
+                        //     // TODO: we should check if it's above or below
+                        //     section.1 = merged;
+                        //     todo!();
+                        //     continue;
+                        // }
+                        dbg!(split_at);
+
+                        let a = (split_at + 1)..=*section.0.end();
+                        new_sections.push((a, section.1));
+
+                        section.0 = *section.0.start()..=split_at;
+                        section.1 = merged;
+                    }
+                },
+            };
+        }
+
+        current_sections.extend(new_sections);
+        new_sections = Vec::new();
+    }
+
+    let v = current_sections
+        .iter()
+        .map(|section| {
+            (
+                &section.0,
+                section.0.contains(&2026),
+                solve_normalized(section.1, 2026),
+            )
+        })
+        .filter(|f| f.1)
+        .collect_vec();
+    dbg!(&v, v.len());
+}
+
 pub fn part_one(input: &str) -> Option<isize> {
     let input = parse(input);
-    let map = build_sections(&input);
+    // let map = build_sections(&input);
 
     let accumulator = solve_with(2026, &input);
 
-    let function = map.range(..2026).next_back().unwrap();
-    assert_eq!(solve_normalized(*function.1, 2026), accumulator);
+    // let function = map.range(..2026).next_back().unwrap();
+    // assert_eq!(solve_normalized(*function.1, 2026), accumulator);
 
     Some(accumulator)
 }
@@ -142,7 +217,7 @@ pub fn part_one(input: &str) -> Option<isize> {
 pub fn part_two(input: &str) -> Option<usize> {
     let input = parse(input);
 
-    let sections = build_sections(&input);
+    let sections = build_split(&input);
 
     None
 }
