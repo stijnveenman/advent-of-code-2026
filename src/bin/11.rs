@@ -65,6 +65,10 @@ fn solve_normalized(lhs: (isize, isize), accumulator: isize) -> isize {
     lhs.0 * accumulator + lhs.1
 }
 
+fn backsolve_normalized(lhs: (isize, isize), accumulator: isize) -> isize {
+    (lhs.0 * accumulator) - (lhs.0 * lhs.1)
+}
+
 fn solve_with(mut accumulator: isize, input: &[Line]) -> isize {
     for line in input {
         let Line(instruction, condition) = line;
@@ -72,6 +76,7 @@ fn solve_with(mut accumulator: isize, input: &[Line]) -> isize {
         if let Some(condition) = condition
             && accumulator.cmp(&condition.0) != condition.1
         {
+            println!("dd {line:?}");
             continue;
         }
 
@@ -133,6 +138,8 @@ fn build_split(lines: &[Line]) {
     for line in lines {
         let normalized = normalise(&line.0);
 
+        println!("\n{line:?}");
+
         for section in current_sections.iter_mut() {
             let merged = merge(section.1, normalized);
 
@@ -141,43 +148,44 @@ fn build_split(lines: &[Line]) {
                 Some(Condition(at, ordering)) => match ordering {
                     Ordering::Equal => panic!(),
                     Ordering::Less => {
-                        println!("{line:?}");
-                        let split_at = solve_normalized(section.1, at);
-                        if !section.0.contains(&split_at) {
-                            if split_at > *section.0.end() {
-                                section.1 = merged;
-                            }
-                            continue;
-                        }
-                        dbg!(split_at);
+                        let expected = solve_normalized(section.1, 2026);
+                        let split_at = backsolve_normalized(section.1, at);
+                        dbg!(split_at, expected, section.1);
 
-                        dbg!(section.1.0);
-                        new_sections.push(((*section.0.start()..=split_at), section.1));
-
-                        section.0 = (split_at + 1)..=*section.0.end();
+                        // if !section.0.contains(&split_at) {
+                        //     if split_at > *section.0.end() {
+                        //         section.1 = merged;
+                        //     }
+                        //     continue;
+                        // }
+                        //
+                        // new_sections.push(((*section.0.start()..=split_at), section.1));
+                        //
+                        // section.0 = (split_at + 1)..=*section.0.end();
                         section.1 = merged;
                     }
                     Ordering::Greater => {
-                        println!("{line:?}");
-                        let split_at = solve_normalized(section.1, at);
-                        if !section.0.contains(&split_at) {
-                            if split_at < *section.0.start() {
-                                section.1 = merged;
-                            }
-                            continue;
-                        }
+                        let expected = solve_normalized(section.1, 2026);
+                        let split_at = backsolve_normalized(section.1, at);
+                        dbg!(split_at, expected, section.1);
+
+                        // if !section.0.contains(&split_at) {
+                        //     if split_at < *section.0.start() {
+                        //         section.1 = merged;
+                        //     }
+                        //     continue;
+                        // }
                         // if !section.0.contains(&split_at) {
                         //     // TODO: we should check if it's above or below
                         //     section.1 = merged;
                         //     todo!();
                         //     continue;
                         // }
-                        dbg!(split_at);
 
-                        let a = (split_at + 1)..=*section.0.end();
-                        new_sections.push((a, section.1));
-
-                        section.0 = *section.0.start()..=split_at;
+                        // let a = (split_at + 1)..=*section.0.end();
+                        // new_sections.push((a, section.1));
+                        //
+                        // section.0 = *section.0.start()..=split_at;
                         section.1 = merged;
                     }
                 },
@@ -211,6 +219,7 @@ pub fn part_one(input: &str) -> Option<isize> {
     // let function = map.range(..2026).next_back().unwrap();
     // assert_eq!(solve_normalized(*function.1, 2026), accumulator);
 
+    todo!();
     Some(accumulator)
 }
 
@@ -254,6 +263,9 @@ mod tests {
 
         let result = solve_normalized(normalized, 2026);
 
-        assert_eq!(result, solve_with(2026, &input))
+        assert_eq!(result, solve_with(2026, &input));
+
+        dbg!(normalized);
+        assert_eq!(backsolve_normalized(normalized, result), 2026);
     }
 }
