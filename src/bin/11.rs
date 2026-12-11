@@ -49,11 +49,7 @@ fn parse(input: &str) -> Vec<Line> {
         .collect_vec()
 }
 
-pub fn part_one(input: &str) -> Option<isize> {
-    let input = parse(input);
-
-    let mut accumulator = 2026;
-
+fn solve_with(mut accumulator: isize, input: &[Line]) -> isize {
     for Line(instruction, condition) in input {
         if let Some(condition) = condition
             && accumulator.cmp(&condition.0) != condition.1
@@ -66,11 +62,20 @@ pub fn part_one(input: &str) -> Option<isize> {
             Insruction::MinusAcc(i) => i - accumulator,
         }
     }
+    accumulator
+}
+
+pub fn part_one(input: &str) -> Option<isize> {
+    let input = parse(input);
+
+    let accumulator = solve_with(2026, &input);
 
     Some(accumulator)
 }
 
 pub fn part_two(input: &str) -> Option<isize> {
+    let input = parse(input);
+
     None
 }
 
@@ -87,6 +92,6 @@ mod tests {
     #[test]
     fn test_part_two() {
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(result, Some(40));
     }
 }
