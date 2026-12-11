@@ -527,7 +527,6 @@ pub fn part_two(input: &str) -> Option<usize> {
 
     // render(&grid);
 
-    // TODO: if search time is still to big, look at preemptively finding loops from sections
     let mut sections = solve_sections(&mut grid, loop_size);
 
     sections.retain(|section| {
