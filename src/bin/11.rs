@@ -1,8 +1,9 @@
 use std::{cmp::Ordering, fmt::Debug};
 
 use itertools::Itertools;
+use rustc_hash::FxHashSet;
 
-advent_of_code::solution!(11);
+advent_of_code::solution!(11, 2);
 
 enum Insruction {
     AccPlus(isize),
@@ -69,15 +70,15 @@ fn parse(input: &str) -> Vec<Line> {
 }
 
 fn solve_with(mut accumulator: isize, input: &[Line]) -> isize {
-    println!("\n{accumulator}");
+    // println!("\n{accumulator}");
     for line in input {
-        print!("{accumulator:<5} = {:?} = ", line);
+        // print!("{accumulator:<5} = {:?} = ", line);
         let Line(instruction, condition) = line;
 
         if let Some(condition) = condition
             && accumulator.cmp(&condition.0) != condition.1
         {
-            println!("x");
+            // println!("x");
             continue;
         }
 
@@ -86,7 +87,7 @@ fn solve_with(mut accumulator: isize, input: &[Line]) -> isize {
             Insruction::MinusAcc(i) => i - accumulator,
         };
 
-        println!("{accumulator}");
+        // println!("{accumulator}");
     }
     accumulator
 }
@@ -99,14 +100,95 @@ pub fn part_one(input: &str) -> Option<isize> {
     Some(accumulator)
 }
 
-pub fn part_two(input: &str) -> Option<isize> {
+impl Insruction {
+    fn backsolve(&self, accumulator: isize) -> isize {
+        match self {
+            Insruction::AccPlus(i) => accumulator - i,
+            Insruction::MinusAcc(i) => -(accumulator - i),
+        }
+    }
+}
+
+fn backsolve(accumulator: isize, input: &[Line], set: &mut FxHashSet<isize>) {
+    if input.is_empty() {
+        set.insert(accumulator);
+        // println!(" --> {accumulator}");
+        return;
+    }
+
+    let current = &input[input.len() - 1];
+    let next = &input[0..input.iter().len() - 1];
+
+    match &current.1 {
+        Some(condition) => match condition.1 {
+            Ordering::Less => {
+                let n = current.0.backsolve(accumulator);
+                if n < condition.0 {
+                    // println!("c {accumulator:<5} = {current:?} = {n}");
+
+                    debug_assert_eq!(solve_with(n, std::slice::from_ref(current)), accumulator);
+
+                    backsolve(n, next, set);
+                };
+
+                if accumulator >= condition.0 {
+                    // println!("b {accumulator:<5} = {current:?} = {accumulator}");
+
+                    debug_assert_eq!(
+                        solve_with(accumulator, std::slice::from_ref(current)),
+                        accumulator
+                    );
+
+                    backsolve(accumulator, next, set);
+                }
+            }
+            Ordering::Greater => {
+                let n = current.0.backsolve(accumulator);
+                if n > condition.0 {
+                    // println!("c {accumulator:<5} = {current:?} = {n}");
+
+                    debug_assert_eq!(solve_with(n, std::slice::from_ref(current)), accumulator);
+
+                    backsolve(n, next, set);
+                }
+
+                if accumulator <= condition.0 {
+                    // println!("b {accumulator:<5} = {current:?} = {accumulator}");
+
+                    debug_assert_eq!(
+                        solve_with(accumulator, std::slice::from_ref(current)),
+                        accumulator
+                    );
+
+                    backsolve(accumulator, next, set);
+                }
+            }
+            Ordering::Equal => panic!(),
+        },
+        None => {
+            let accumulator = current.0.backsolve(accumulator);
+
+            // println!("= {accumulator:<5} = {current:?} = {accumulator}");
+
+            backsolve(accumulator, next, set)
+        }
+    }
+}
+
+pub fn part_two(input: &str) -> Option<usize> {
     let input = parse(input);
 
-    solve_with(422, &input);
-    solve_with(423, &input);
-    solve_with(424, &input);
+    let mut solutions = FxHashSet::default();
+    backsolve(2026, &input, &mut solutions);
 
-    None
+    if cfg!(test) {
+        for s in &solutions {
+            let result = solve_with(*s, &input);
+            assert_eq!(result, 2026, "{s} did not solve to 2026 but {result}");
+        }
+    }
+
+    Some(solutions.len())
 }
 
 #[cfg(test)]
