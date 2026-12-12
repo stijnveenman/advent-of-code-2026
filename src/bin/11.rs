@@ -179,40 +179,40 @@ fn count_merged(lines: &[Line]) -> BTreeMap<isize, isize> {
                 Ordering::Equal => todo!(),
                 Ordering::Less => {
                     for (start, end) in &ranges {
-                        // let (lower, upper) = split_range(*start, *end, at + 1);
-                        //
-                        // if let Some(lower) = lower {
-                        //     let next_start = backsolve_normalized(normalized, lower.0);
-                        //     let next_end = backsolve_normalized(normalized, lower.1);
-                        //     insert_range(next_start, next_end, &mut next_ranges);
-                        // }
-                        //
-                        // if let Some(upper) = upper {
-                        //     insert_range(upper.0, upper.1, &mut next_ranges);
-                        //
-                        //     let next_start = backsolve_normalized(normalized, upper.0);
-                        //     let next_end = backsolve_normalized(normalized, upper.1);
-                        //
-                        //     if let Some(next) = split_range(next_start, next_end, at).0 {
-                        //         insert_range(next.0, next.1, &mut next_ranges);
-                        //     }
-                        // }
+                        let (lower, upper) = split_range(*start, *end, at - 1);
 
-                        if *start < at {
-                            let next_start = backsolve_normalized(normalized, *start);
-                            let next_end = backsolve_normalized(normalized, *end);
-                            next_ranges.insert(next_start, next_end);
-                            continue;
+                        if let Some(lower) = lower {
+                            let next_start = backsolve_normalized(normalized, lower.0);
+                            let next_end = backsolve_normalized(normalized, lower.1);
+                            insert_range(next_start, next_end, &mut next_ranges);
                         }
 
-                        next_ranges.insert(*start, *end);
+                        if let Some(upper) = upper {
+                            insert_range(upper.0, upper.1, &mut next_ranges);
 
-                        let next_start = backsolve_normalized(normalized, *start);
-                        let next_end = backsolve_normalized(normalized, *end);
+                            let next_start = backsolve_normalized(normalized, upper.0);
+                            let next_end = backsolve_normalized(normalized, upper.1);
 
-                        if next_start <= at && next_end <= at {
-                            next_ranges.insert(next_start, next_end);
+                            if let Some(next) = split_range(next_start, next_end, at).0 {
+                                insert_range(next.0, next.1, &mut next_ranges);
+                            }
                         }
+
+                        // if *start < at {
+                        //     let next_start = backsolve_normalized(normalized, *start);
+                        //     let next_end = backsolve_normalized(normalized, *end);
+                        //     next_ranges.insert(next_start, next_end);
+                        //     continue;
+                        // }
+                        //
+                        // next_ranges.insert(*start, *end);
+                        //
+                        // let next_start = backsolve_normalized(normalized, *start);
+                        // let next_end = backsolve_normalized(normalized, *end);
+                        //
+                        // if next_start <= at && next_end <= at {
+                        //     next_ranges.insert(next_start, next_end);
+                        // }
                     }
                 }
                 Ordering::Greater => {
