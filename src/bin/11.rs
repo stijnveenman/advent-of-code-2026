@@ -1,4 +1,7 @@
-use std::{cmp::Ordering, collections::BTreeMap};
+use std::{
+    cmp::Ordering,
+    collections::{BTreeSet, HashSet},
+};
 
 use itertools::Itertools;
 
@@ -70,6 +73,7 @@ fn backsolve_normalized(lhs: (isize, isize), accumulator: isize) -> isize {
 }
 
 fn solve_with(mut accumulator: isize, input: &[Line]) -> isize {
+    println!("\n<-- {accumulator} -->");
     for line in input {
         let Line(instruction, condition) = line;
 
@@ -90,108 +94,59 @@ fn solve_with(mut accumulator: isize, input: &[Line]) -> isize {
     accumulator
 }
 
-fn build_sections(lines: &[Line]) -> BTreeMap<isize, (isize, isize)> {
-    // any key marks the start of it's range, the value is the function to calculate the result, so
-    // for any point, find the previous point and use that function
-    let mut map = BTreeMap::from([(isize::MIN, (1, 0))]);
+fn count_options(lines: &[Line]) -> usize {
+    let mut options = BTreeSet::from([2026isize]);
+    let mut next_options = BTreeSet::new();
 
-    for line in lines {
-        let iter = match line.1 {
-            None => map.range_mut(..),
-            Some(Condition(from, Ordering::Less)) => {
-                if !map.contains_key(&from) {
-                    let point = map.range(..from).next_back().unwrap();
-                    map.insert(from, *point.1);
-                }
-
-                map.range_mut(..from)
-            }
-            Some(Condition(from, Ordering::Greater)) => {
-                let from = from + 1;
-                if !map.contains_key(&from) {
-                    let point = map.range(..from).next_back().unwrap();
-                    map.insert(from, *point.1);
-                }
-
-                for i in map.range_mut(from..) {
-                    println!("{line:?} {}", i.0);
-                }
-
-                map.range_mut(from..)
-            }
-            _ => panic!(),
-        };
-
-        let n = normalise(&line.0);
-        for i in iter {
-            *i.1 = merge(*i.1, n);
-        }
-    }
-
-    map
-}
-
-fn build_split(lines: &[Line]) {
-    let mut current_sections = Vec::from([((None, None), (1isize, 0isize))]);
-    let mut new_sections = Vec::from([*current_sections.first().unwrap()]);
-    new_sections.clear();
-
-    for line in lines {
+    for (line_idx, line) in lines.iter().enumerate().rev() {
         let normalized = normalise(&line.0);
 
-        println!("\n{line:?}");
+        match line.1 {
+            Some(Condition(at, ord)) => match ord {
+                Ordering::Equal => todo!(),
+                Ordering::Less => {
+                    for i in &options {
+                        if *i < at {
+                            next_options.insert(backsolve_normalized(normalized, *i));
+                            continue;
+                        }
 
-        for section in current_sections.iter_mut() {
-            let merged = merge(section.1, normalized);
-
-            dbg!(section.1.0);
-
-            match line.1 {
-                None => {
-                    section.1 = merged;
-                    section.0.0 = section.0.0.map(|s| solve_normalized(normalized, s));
-                    section.0.1 = section.0.1.map(|s| solve_normalized(normalized, s));
+                        let next = backsolve_normalized(normalized, *i);
+                        if next <= at {
+                            next_options.insert(next);
+                        }
+                        next_options.insert(*i);
+                    }
                 }
-                Some(Condition(at, ordering)) => match ordering {
-                    Ordering::Equal => panic!(),
-                    Ordering::Greater => {
-                        dbg!(&section);
-                        section.0.0 = Some(section.0.0.unwrap_or(isize::MIN).max(at));
-                        dbg!(&section);
+                Ordering::Greater => {
+                    for i in &options {
+                        if *i > at {
+                            next_options.insert(backsolve_normalized(normalized, *i));
+                            continue;
+                        }
 
-                        section.1 = merged;
-                        section.0.0 = section.0.0.map(|s| solve_normalized(normalized, s));
-                        section.0.1 = section.0.1.map(|s| solve_normalized(normalized, s));
-                        dbg!(section);
+                        let next = backsolve_normalized(normalized, *i);
+                        if next >= at {
+                            next_options.insert(next);
+                        }
+                        next_options.insert(*i);
                     }
-                    Ordering::Less => {
-                        dbg!(&section);
-
-                        // if section.0.0.is_some_and(|s| s > at) {
-                        //     continue;
-                        // }
-
-                        section.0.1 = Some(section.0.1.unwrap_or(isize::MAX).min(at));
-                        dbg!(&section);
-
-                        section.1 = merged;
-                        section.0.0 = section.0.0.map(|s| solve_normalized(normalized, s));
-                        section.0.1 = section.0.1.map(|s| solve_normalized(normalized, s));
-                        dbg!(section);
-                    }
-                },
-            };
+                }
+            },
+            None => {
+                for i in &options {
+                    next_options.insert(backsolve_normalized(normalized, *i));
+                }
+            }
         }
 
-        current_sections.extend(new_sections);
-        new_sections = Vec::new();
+        std::mem::swap(&mut options, &mut next_options);
+        next_options.clear();
+
+        println!("{line_idx} - {}", options.len());
     }
 
-    let v = current_sections
-        .iter()
-        .map(|section| (&section.0, solve_normalized(section.1, 2026)))
-        .collect_vec();
-    dbg!(&v, v.len());
+    options.len()
 }
 
 pub fn part_one(input: &str) -> Option<isize> {
@@ -203,16 +158,18 @@ pub fn part_one(input: &str) -> Option<isize> {
     // let function = map.range(..2026).next_back().unwrap();
     // assert_eq!(solve_normalized(*function.1, 2026), accumulator);
 
-    todo!();
     Some(accumulator)
 }
 
 pub fn part_two(input: &str) -> Option<usize> {
     let input = parse(input);
 
-    let sections = build_split(&input);
+    solve_with(423, &input);
 
-    None
+    println!("\ninput");
+    let sections = count_options(&input);
+
+    Some(sections)
 }
 
 #[cfg(test)]
