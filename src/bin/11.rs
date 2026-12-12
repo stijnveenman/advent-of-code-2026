@@ -1,4 +1,7 @@
-use std::{cmp::Ordering, collections::BTreeMap};
+use std::{
+    cmp::Ordering,
+    collections::{BTreeMap, HashMap},
+};
 
 use itertools::Itertools;
 
@@ -116,6 +119,37 @@ fn merge_range(item: isize, map: &mut BTreeMap<isize, isize>) {
     map.insert(item, item);
 }
 
+fn insert_range(start: isize, end: isize, ranges: &mut BTreeMap<isize, isize>) {
+    if let Some(range) = ranges.range(..=end + 1).next_back() {
+        let range = (*range.0, *range.1);
+        if (range.0..=range.1).contains(&(start - 1)) || (range.0..=range.1).contains(&(end + 1)) {
+            ranges.remove(&range.0);
+            ranges.insert(range.0.min(start), range.1.max(end));
+            return;
+        }
+    }
+
+    ranges.insert(start, end);
+}
+
+#[allow(clippy::type_complexity)]
+/// at it included in left range
+fn split_range(
+    start: isize,
+    end: isize,
+    at: isize,
+) -> (Option<(isize, isize)>, Option<(isize, isize)>) {
+    if end <= at {
+        return (Some((start, end)), None);
+    }
+
+    if start > at {
+        return (None, Some((start, end)));
+    }
+
+    (Some((start, at)), Some((at + 1, end)))
+}
+
 fn count_merged(lines: &[Line]) -> isize {
     let mut ranges = BTreeMap::from([(2026isize, 2026isize)]);
     let mut next_ranges = BTreeMap::default();
@@ -202,6 +236,7 @@ pub fn part_one(input: &str) -> Option<isize> {
 pub fn part_two(input: &str) -> Option<isize> {
     let input = parse(input);
 
+    todo!();
     let sections = count_merged(&input);
 
     Some(sections)
