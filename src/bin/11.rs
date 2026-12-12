@@ -94,6 +94,30 @@ fn solve_with(mut accumulator: isize, input: &[Line]) -> isize {
     accumulator
 }
 
+fn detect_ranges(set: &BTreeSet<isize>) {
+    let mut i = isize::MIN;
+    let mut ranges = 0;
+    loop {
+        let mut iter = set.range(i..);
+
+        let Some(start) = iter.next() else {
+            break;
+        };
+
+        let mut end = start;
+        if let Some(next) = iter.next()
+            && *next == end + 1
+        {
+            end = next;
+        };
+
+        ranges += 1;
+        i = *end + 1;
+    }
+
+    println!("{} items with {} ranges", set.len(), ranges);
+}
+
 fn count_options(lines: &[Line]) -> usize {
     let mut options = BTreeSet::from([2026isize]);
     let mut next_options = BTreeSet::new();
@@ -144,6 +168,9 @@ fn count_options(lines: &[Line]) -> usize {
         next_options.clear();
 
         println!("{line_idx} - {}", options.len());
+        if line_idx < 120 {
+            detect_ranges(&options);
+        }
     }
 
     options.len()
