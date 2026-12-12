@@ -1,7 +1,4 @@
-use std::{
-    cmp::Ordering,
-    collections::{BTreeMap, BTreeSet, HashSet},
-};
+use std::{cmp::Ordering, collections::BTreeMap};
 
 use itertools::Itertools;
 
@@ -119,71 +116,75 @@ fn merge_range(item: isize, map: &mut BTreeMap<isize, isize>) {
     map.insert(item, item);
 }
 
-fn count_options(lines: &[Line]) -> usize {
-    let mut options = BTreeSet::from([2026isize]);
-    let mut next_options = BTreeSet::new();
-    let mut ranges = BTreeMap::default();
+fn count_merged(lines: &[Line]) -> isize {
+    let mut ranges = BTreeMap::from([(2026isize, 2026isize)]);
+    let mut next_ranges = BTreeMap::default();
 
-    for (line_idx, line) in lines.iter().enumerate().rev() {
+    for line in lines.iter().rev() {
         let normalized = normalise(&line.0);
-        ranges.clear();
+        println!("\n{line:?}");
+        dbg!(&ranges);
 
         match line.1 {
             Some(Condition(at, ord)) => match ord {
                 Ordering::Equal => todo!(),
                 Ordering::Less => {
-                    for i in &options {
-                        if *i < at {
-                            next_options.insert(backsolve_normalized(normalized, *i));
-
-                            merge_range(backsolve_normalized(normalized, *i), &mut ranges);
+                    for (start, end) in &ranges {
+                        if *end < at {
+                            let next_start = backsolve_normalized(normalized, *start);
+                            let next_end = backsolve_normalized(normalized, *end);
+                            next_ranges.insert(next_start, next_end);
                             continue;
                         }
 
-                        let next = backsolve_normalized(normalized, *i);
-                        if next <= at {
-                            next_options.insert(next);
+                        next_ranges.insert(*start, *end);
 
-                            merge_range(next, &mut ranges);
+                        let next_start = backsolve_normalized(normalized, *start);
+                        let next_end = backsolve_normalized(normalized, *end);
+
+                        // TODO: split
+                        if next_start <= at && next_end <= at {
+                            next_ranges.insert(next_start, next_end);
                         }
-                        next_options.insert(*i);
-                        merge_range(*i, &mut ranges);
                     }
                 }
                 Ordering::Greater => {
-                    for i in &options {
-                        if *i > at {
-                            next_options.insert(backsolve_normalized(normalized, *i));
-                            merge_range(backsolve_normalized(normalized, *i), &mut ranges);
+                    for (start, end) in &ranges {
+                        if *start > at {
+                            let next_start = backsolve_normalized(normalized, *start);
+                            let next_end = backsolve_normalized(normalized, *end);
+                            next_ranges.insert(next_start, next_end);
                             continue;
                         }
 
-                        let next = backsolve_normalized(normalized, *i);
-                        if next >= at {
-                            next_options.insert(next);
+                        next_ranges.insert(*start, *end);
 
-                            merge_range(next, &mut ranges);
+                        let next_start = backsolve_normalized(normalized, *start);
+                        let next_end = backsolve_normalized(normalized, *end);
+
+                        // TODO: split
+                        if next_start >= at && next_end >= at {
+                            next_ranges.insert(next_start, next_end);
                         }
-                        next_options.insert(*i);
-                        merge_range(*i, &mut ranges);
                     }
                 }
             },
             None => {
-                for i in &options {
-                    next_options.insert(backsolve_normalized(normalized, *i));
+                for (start, end) in &ranges {
+                    next_ranges.insert(
+                        backsolve_normalized(normalized, *start),
+                        backsolve_normalized(normalized, *end),
+                    );
                 }
             }
         }
 
-        std::mem::swap(&mut options, &mut next_options);
-        next_options.clear();
-
-        println!("{line_idx} - {}", options.len());
+        std::mem::swap(&mut ranges, &mut next_ranges);
+        next_ranges.clear();
     }
 
-    dbg!(&ranges, ranges.len());
-    options.len()
+    dbg!(&ranges);
+    ranges.iter().map(|(start, end)| (end + 1) - start).sum()
 }
 
 pub fn part_one(input: &str) -> Option<isize> {
@@ -198,15 +199,10 @@ pub fn part_one(input: &str) -> Option<isize> {
     Some(accumulator)
 }
 
-pub fn part_two(input: &str) -> Option<usize> {
+pub fn part_two(input: &str) -> Option<isize> {
     let input = parse(input);
 
-    solve_with(423, &input);
-
-    println!("\ninput");
-    let sections = count_options(&input);
-
-    todo!();
+    let sections = count_merged(&input);
 
     Some(sections)
 }
