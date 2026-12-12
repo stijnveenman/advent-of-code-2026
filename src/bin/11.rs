@@ -1,6 +1,6 @@
 use std::{
     cmp::Ordering,
-    collections::{BTreeSet, HashSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
 };
 
 use itertools::Itertools;
@@ -94,36 +94,39 @@ fn solve_with(mut accumulator: isize, input: &[Line]) -> isize {
     accumulator
 }
 
-fn detect_ranges(set: &BTreeSet<isize>) {
-    let mut i = isize::MIN;
-    let mut ranges = 0;
-    loop {
-        let mut iter = set.range(i..);
+fn merge_range(item: isize, map: &mut BTreeMap<isize, isize>) {
+    if let Some((from, to)) = map.range(..=(item + 1)).next_back() {
+        let from = *from;
+        let to = *to;
 
-        let Some(start) = iter.next() else {
-            break;
-        };
+        if (from..=to).contains(&item) {
+            return;
+        }
 
-        let mut end = start;
-        if let Some(next) = iter.next()
-            && *next == end + 1
-        {
-            end = next;
-        };
+        if to == item - 1 {
+            map.remove(&from);
+            map.insert(from, item);
+            return;
+        }
 
-        ranges += 1;
-        i = *end + 1;
-    }
+        if from == item + 1 {
+            map.remove(&from);
+            map.insert(item, to);
+            return;
+        }
+    };
 
-    println!("{} items with {} ranges", set.len(), ranges);
+    map.insert(item, item);
 }
 
 fn count_options(lines: &[Line]) -> usize {
     let mut options = BTreeSet::from([2026isize]);
     let mut next_options = BTreeSet::new();
+    let mut ranges = BTreeMap::default();
 
     for (line_idx, line) in lines.iter().enumerate().rev() {
         let normalized = normalise(&line.0);
+        ranges.clear();
 
         match line.1 {
             Some(Condition(at, ord)) => match ord {
@@ -132,28 +135,37 @@ fn count_options(lines: &[Line]) -> usize {
                     for i in &options {
                         if *i < at {
                             next_options.insert(backsolve_normalized(normalized, *i));
+
+                            merge_range(backsolve_normalized(normalized, *i), &mut ranges);
                             continue;
                         }
 
                         let next = backsolve_normalized(normalized, *i);
                         if next <= at {
                             next_options.insert(next);
+
+                            merge_range(next, &mut ranges);
                         }
                         next_options.insert(*i);
+                        merge_range(*i, &mut ranges);
                     }
                 }
                 Ordering::Greater => {
                     for i in &options {
                         if *i > at {
                             next_options.insert(backsolve_normalized(normalized, *i));
+                            merge_range(backsolve_normalized(normalized, *i), &mut ranges);
                             continue;
                         }
 
                         let next = backsolve_normalized(normalized, *i);
                         if next >= at {
                             next_options.insert(next);
+
+                            merge_range(next, &mut ranges);
                         }
                         next_options.insert(*i);
+                        merge_range(*i, &mut ranges);
                     }
                 }
             },
@@ -168,11 +180,9 @@ fn count_options(lines: &[Line]) -> usize {
         next_options.clear();
 
         println!("{line_idx} - {}", options.len());
-        if line_idx < 120 {
-            detect_ranges(&options);
-        }
     }
 
+    dbg!(&ranges, ranges.len());
     options.len()
 }
 
@@ -195,6 +205,8 @@ pub fn part_two(input: &str) -> Option<usize> {
 
     println!("\ninput");
     let sections = count_options(&input);
+
+    todo!();
 
     Some(sections)
 }
