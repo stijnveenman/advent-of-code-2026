@@ -132,8 +132,9 @@ fn build_sections(lines: &[Line]) -> BTreeMap<isize, (isize, isize)> {
 }
 
 fn build_split(lines: &[Line]) {
-    let mut current_sections = Vec::from([(isize::MIN..=isize::MAX, (1isize, 0isize))]);
-    let mut new_sections = Vec::new();
+    let mut current_sections = Vec::from([((None, None), (1isize, 0isize))]);
+    let mut new_sections = Vec::from([*current_sections.first().unwrap()]);
+    new_sections.clear();
 
     for line in lines {
         let normalized = normalise(&line.0);
@@ -143,50 +144,40 @@ fn build_split(lines: &[Line]) {
         for section in current_sections.iter_mut() {
             let merged = merge(section.1, normalized);
 
+            dbg!(section.1.0);
+
             match line.1 {
-                None => section.1 = merged,
+                None => {
+                    section.1 = merged;
+                    section.0.0 = section.0.0.map(|s| solve_normalized(normalized, s));
+                    section.0.1 = section.0.1.map(|s| solve_normalized(normalized, s));
+                }
                 Some(Condition(at, ordering)) => match ordering {
                     Ordering::Equal => panic!(),
-                    Ordering::Less => {
-                        let expected = solve_normalized(section.1, 2026);
-                        let split_at = backsolve_normalized(section.1, at);
-                        dbg!(split_at, expected, section.1);
-
-                        // if !section.0.contains(&split_at) {
-                        //     if split_at > *section.0.end() {
-                        //         section.1 = merged;
-                        //     }
-                        //     continue;
-                        // }
-                        //
-                        // new_sections.push(((*section.0.start()..=split_at), section.1));
-                        //
-                        // section.0 = (split_at + 1)..=*section.0.end();
-                        section.1 = merged;
-                    }
                     Ordering::Greater => {
-                        let expected = solve_normalized(section.1, 2026);
-                        let split_at = backsolve_normalized(section.1, at);
-                        dbg!(split_at, expected, section.1);
+                        dbg!(&section);
+                        section.0.0 = Some(section.0.0.unwrap_or(isize::MIN).max(at));
+                        dbg!(&section);
 
-                        // if !section.0.contains(&split_at) {
-                        //     if split_at < *section.0.start() {
-                        //         section.1 = merged;
-                        //     }
-                        //     continue;
-                        // }
-                        // if !section.0.contains(&split_at) {
-                        //     // TODO: we should check if it's above or below
-                        //     section.1 = merged;
-                        //     todo!();
-                        //     continue;
-                        // }
-
-                        // let a = (split_at + 1)..=*section.0.end();
-                        // new_sections.push((a, section.1));
-                        //
-                        // section.0 = *section.0.start()..=split_at;
                         section.1 = merged;
+                        section.0.0 = section.0.0.map(|s| solve_normalized(normalized, s));
+                        section.0.1 = section.0.1.map(|s| solve_normalized(normalized, s));
+                        dbg!(section);
+                    }
+                    Ordering::Less => {
+                        dbg!(&section);
+
+                        // if section.0.0.is_some_and(|s| s > at) {
+                        //     continue;
+                        // }
+
+                        section.0.1 = Some(section.0.1.unwrap_or(isize::MAX).min(at));
+                        dbg!(&section);
+
+                        section.1 = merged;
+                        section.0.0 = section.0.0.map(|s| solve_normalized(normalized, s));
+                        section.0.1 = section.0.1.map(|s| solve_normalized(normalized, s));
+                        dbg!(section);
                     }
                 },
             };
@@ -198,14 +189,7 @@ fn build_split(lines: &[Line]) {
 
     let v = current_sections
         .iter()
-        .map(|section| {
-            (
-                &section.0,
-                section.0.contains(&2026),
-                solve_normalized(section.1, 2026),
-            )
-        })
-        .filter(|f| f.1)
+        .map(|section| (&section.0, solve_normalized(section.1, 2026)))
         .collect_vec();
     dbg!(&v, v.len());
 }
