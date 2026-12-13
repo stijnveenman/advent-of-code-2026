@@ -1,4 +1,9 @@
-use std::{collections::BTreeSet, ops::Add, vec::Vec};
+use core::panic;
+use std::{
+    collections::{BTreeSet, VecDeque},
+    ops::Add,
+    vec::Vec,
+};
 
 use itertools::Itertools;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -88,6 +93,58 @@ fn parse(input: &str) -> (Rooms, Rooms) {
     (recursive, mundane)
 }
 
+fn reversve(point: &Point) -> Point {
+    (-point.0, -point.1)
+}
+
+/// a from direction; ie the point (1, 0) is coming in from the left, moving right
+/// to an array of (direction, length)
+type RoomConnections = FxHashMap<(isize, isize), Vec<((isize, isize), usize)>>;
+type Connections = FxHashMap<char, RoomConnections>;
+
+#[allow(dead_code)]
+fn render_connections(connections: &RoomConnections) {
+    for c in connections {
+        println!("from {:?}: ", c.0);
+
+        for c in c.1 {
+            println!("\t{:?} -> {}", c.0, c.1);
+        }
+    }
+}
+
+fn find_connections(room: &Grid) -> RoomConnections {
+    let size = (room.len() - 1) as isize;
+
+    // println!("\n--- {c} ---");
+    // println!("-- {size} --");
+    // render(room);
+
+    let mut connections = RoomConnections::default();
+
+    for combination in [
+        ((1, 0), (0, size / 2)),     // from left
+        ((-1, 0), (size, size / 2)), // from right
+        ((0, 1), (size / 2, 0)),     // from top
+        ((0, -1), (size / 2, size)), // from bottom
+    ]
+    .iter()
+    .combinations(2)
+    {
+        let [a, b] = combination.as_array().unwrap();
+
+        if let Some(path) = find_basic_path(&a.1, &b.1, room) {
+            let v = connections.entry(a.0).or_insert(vec![]);
+            v.push((reversve(&b.0), path));
+
+            let v = connections.entry(b.0).or_insert(vec![]);
+            v.push((reversve(&a.0), path));
+        }
+    }
+
+    connections
+}
+
 fn find_basic_path(start: &Point, end: &Point, grid: &Grid) -> Option<usize> {
     let mut stack = BTreeSet::from([(0, *start)]);
     let mut visisted = FxHashSet::default();
@@ -113,69 +170,58 @@ fn find_basic_path(start: &Point, end: &Point, grid: &Grid) -> Option<usize> {
     None
 }
 
-fn reversve(point: &Point) -> Point {
-    (-point.0, -point.1)
-}
+fn assert_connection(start: &Point, room: &Grid, connections: &Connections) {
+    let mut stack = VecDeque::from([(*start, (0, 1))]);
+    let mut visisted = FxHashSet::default();
+    visisted.insert((*start, (0, 1)));
 
-/// a from direction; ie the point (1, 0) is coming in from the left, moving right
-/// to an array of (direction, length)
-type Connections = FxHashMap<(isize, isize), Vec<((isize, isize), usize)>>;
+    println!("-- {start:?} --");
 
-#[allow(dead_code)]
-fn render_connections(connections: &Connections) {
-    for c in connections {
-        println!("from {:?}: ", c.0);
+    while let Some((current, direction)) = stack.pop_back() {
+        println!("{current:?} - {direction:?}");
 
-        for c in c.1 {
-            println!("\t{:?} -> {}", c.0, c.1);
+        if let Some(c) = get(&current, room) {
+            let connections = connections.get(&c).unwrap();
+            let Some(connections) = connections.get(&direction) else {
+                continue;
+            };
+            for n in connections {
+                let next = add(&current, direction.0, direction.1);
+                if visisted.contains(&(next, n.0)) {
+                    continue;
+                }
+
+                stack.push_back((next, n.0));
+                visisted.insert((next, n.0));
+            }
+        } else {
+            let next = add(&current, direction.0, direction.1);
+            println!("next: {next:?}");
+            panic!("test");
         }
     }
 }
 
-fn find_connections(room: &Grid) -> Connections {
-    let size = (room.len() - 1) as isize;
-
-    // println!("\n--- {c} ---");
-    // println!("-- {size} --");
-    // render(room);
-
-    let mut connections = Connections::default();
-
-    for combination in [
-        ((1, 0), (0, size / 2)),     // from left
-        ((-1, 0), (size, size / 2)), // from right
-        ((0, 1), (size / 2, 0)),     // from top
-        ((0, -1), (size / 2, size)), // from bottom
-    ]
-    .iter()
-    .combinations(2)
-    {
-        let [a, b] = combination.as_array().unwrap();
-
-        if let Some(path) = find_basic_path(&a.1, &b.1, room) {
-            let v = connections.entry(a.0).or_insert(vec![]);
-            v.push((reversve(&b.0), path));
-
-            let v = connections.entry(b.0).or_insert(vec![]);
-            v.push((reversve(&a.0), path));
-        }
+fn assert_connections(room: &Grid, connections: &Connections) {
+    for x in 0..room.len() {
+        assert_connection(&(x as isize, 0), room, connections);
     }
-
-    connections
 }
 
 pub fn part_one(input: &str) -> Option<u64> {
     let (recursive, mundane) = parse(input);
     // let scale = rooms.iter().next().unwrap().1.0.first().unwrap().len();
 
-    let connections: FxHashMap<_, _> = mundane
+    let connections: Connections = mundane
         .into_iter()
         .map(|(c, room)| (c, find_connections(&room)))
         .collect();
 
-    for room in connections {
+    for room in &connections {
         println!("--- {} ---", room.0);
-        render_connections(&room.1);
+        render_connections(room.1);
+
+        assert_connections(recursive.get(room.0).unwrap(), &connections);
     }
 
     None
