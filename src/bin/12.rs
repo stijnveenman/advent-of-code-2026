@@ -128,42 +128,6 @@ fn expand(room: &Grid, rooms: &Rooms) -> Grid {
     new_grid
 }
 
-fn assert_connection(start: &Point, direction: Point, room: &Grid, connections: &Connections) {
-    let mut stack = VecDeque::from([(*start, direction)]);
-    let mut visisted = FxHashSet::default();
-    visisted.insert((*start, direction));
-
-    let size = (room.len()) as isize;
-
-    // println!("start {start:?} from {direction:?}");
-    while let Some((current, direction)) = stack.pop_back() {
-        let current = add(&current, direction.0, direction.1);
-        if let Some(c) = get(&current, room) {
-            // println!("{c} - {current:?} - {direction:?}");
-
-            let connections = connections.get(&c).unwrap();
-            let Some(connections) = connections.get(&direction) else {
-                continue;
-            };
-            for n in connections {
-                if visisted.contains(&(current, n.0)) {
-                    continue;
-                }
-
-                // println!("\t{current:?} - {:?}", n.0);
-
-                stack.push_back((current, n.0));
-                visisted.insert((current, n.0));
-            }
-        } else {
-            assert!(
-                current.0 == size / 2 || current.1 == size / 2,
-                "expected point {current:?} to be in the middle on x or y, size {size}"
-            );
-        }
-    }
-}
-
 fn assert_connections(room: &Grid, connections: &Connections) {
     let size = (room.len()) as isize;
     for i in 0..room.len() {
@@ -212,7 +176,7 @@ fn find_connections(room: &Grid) -> RoomConnections {
 }
 
 fn find_basic_path(start: &Point, end: &Point, grid: &Grid) -> Option<usize> {
-    let mut stack = BTreeSet::from([(0, *start)]);
+    let mut stack = BTreeSet::from([(1, *start)]);
     let mut visisted = FxHashSet::default();
     visisted.insert(*start);
 
@@ -223,13 +187,80 @@ fn find_basic_path(start: &Point, end: &Point, grid: &Grid) -> Option<usize> {
             }
 
             if n == *end {
-                return Some(cost + 1);
+                return Some(cost + 2);
             }
 
             if get(&n, grid).is_some_and(|c| c == '.') {
                 stack.insert((cost + 1, n));
                 visisted.insert(n);
             }
+        }
+    }
+
+    None
+}
+
+fn assert_connection(start: &Point, direction: Point, room: &Grid, connections: &Connections) {
+    let mut stack = VecDeque::from([(*start, direction)]);
+    let mut visisted = FxHashSet::default();
+    visisted.insert((*start, direction));
+
+    let size = (room.len()) as isize;
+
+    // println!("start {start:?} from {direction:?}");
+    while let Some((current, direction)) = stack.pop_back() {
+        let current = add(&current, direction.0, direction.1);
+        if let Some(c) = get(&current, room) {
+            // println!("{c} - {current:?} - {direction:?}");
+
+            let connections = connections.get(&c).unwrap();
+            let Some(connections) = connections.get(&direction) else {
+                continue;
+            };
+            for n in connections {
+                if visisted.contains(&(current, n.0)) {
+                    continue;
+                }
+
+                // println!("\t{current:?} - {:?}", n.0);
+
+                stack.push_back((current, n.0));
+                visisted.insert((current, n.0));
+            }
+        } else {
+            assert!(
+                current.0 == size / 2 || current.1 == size / 2,
+                "expected point {current:?} to be in the middle on x or y, size {size}"
+            );
+        }
+    }
+}
+
+fn find_linked_path(
+    start: &Point,
+    direction: Point,
+    end: &Point,
+    grid: &Grid,
+    connections: &Connections,
+) -> Option<usize> {
+    let mut stack = BTreeSet::from([(0, *start, direction)]);
+
+    while let Some((cost, current, direction)) = stack.pop_first() {
+        let current = add(&current, direction.0, direction.1);
+        println!("{current:?} - {cost}");
+        if current == *end {
+            return Some(cost);
+        }
+
+        let c = get(&current, grid).unwrap();
+        let connections = connections.get(&c).unwrap();
+
+        let Some(connections) = connections.get(&direction) else {
+            continue;
+        };
+
+        for (n, n_cost) in connections {
+            stack.insert((cost + n_cost, current, *n));
         }
     }
 
@@ -253,6 +284,16 @@ pub fn part_one(input: &str) -> Option<u64> {
     for room in &connections {
         assert_connections(recursive.get(room.0).unwrap(), &connections);
     }
+
+    let path = find_linked_path(
+        &(-1, 2),
+        (1, 0),
+        &(4, 2),
+        recursive.get(&'T').unwrap(),
+        &connections,
+    );
+
+    dbg!(path);
 
     None
 }
