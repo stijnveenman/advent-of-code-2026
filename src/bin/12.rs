@@ -96,7 +96,7 @@ fn expand(room: &Grid, rooms: &Rooms, depth: usize) -> Grid {
             })
             .collect_vec();
 
-        for i in 0..5 {
+        for i in 0..c.first().unwrap().len() {
             let n = c.iter().flat_map(|c| &c[i]).copied().collect_vec();
             new_grid.push(n);
         }
@@ -128,10 +128,15 @@ fn find_path(start: &Point, room: &Grid) {
             if get(&n, room).is_some_and(|c| c == '.') {
                 stack.push_back(n);
                 visisted.insert(n);
-            }
 
-            if n.0 == 0 || n.0 == size || n.1 == 0 || n.1 == size {
-                println!("{start:?} -> {n:?}");
+                if n.0 == 0 || n.0 == size || n.1 == 0 || n.1 == size {
+                    println!("{start:?} -> {n:?}");
+
+                    assert!(
+                        n.0 == size / 2 || n.1 == size / 2,
+                        "{n:?} is not in the middle of {size}"
+                    );
+                }
             }
         }
     }
@@ -139,7 +144,7 @@ fn find_path(start: &Point, room: &Grid) {
 
 fn find_connections(c: char, rooms: &Rooms) {
     println!("\n--- {c} ---");
-    let room = expand(&rooms.get(&c).unwrap().0, rooms, 2);
+    let room = expand(&rooms.get(&c).unwrap().0, rooms, 1);
 
     let size = room.len() - 1;
     println!("-- {size} --");
