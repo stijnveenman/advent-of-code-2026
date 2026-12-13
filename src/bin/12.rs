@@ -315,8 +315,10 @@ pub fn part_one(input: &str) -> Option<usize> {
         .collect();
 
     for _ in 0..=8 {
-        for room in &connections {
-            assert_connections(recursive.get(room.0).unwrap(), &connections);
+        if cfg!(debug_assertions) {
+            for room in &connections {
+                assert_connections(recursive.get(room.0).unwrap(), &connections);
+            }
         }
 
         connections = recursive
