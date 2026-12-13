@@ -73,40 +73,32 @@ fn points(width: usize, height: usize) -> impl Iterator<Item = Point> {
 fn parse(input: &str) -> Rooms {
     input.split("\n\n\n").map(parse_room).collect()
 }
-
-fn recursive(point: &Point, scale: usize, depth: u32, rooms: &Rooms) -> char {
-    let room_point = (point.0 / scale, point.1 / scale);
-    let prev_point = (point.0.rem(scale), point.1.rem(scale));
-
-    let room = if depth == 0 {
-        'T'
-    } else {
-        recursive(&room_point, scale, depth - 1, rooms)
-    };
-
-    let next_room = rooms.get(&room).unwrap();
-    get(&prev_point, &next_room.0).unwrap()
-}
-
-fn mundane(point: &Point, scale: usize, depth: u32, rooms: &Rooms) -> char {
-    let prev_point = (point.0.rem(scale), point.1.rem(scale));
-
-    let final_room = recursive(point, scale, depth, rooms);
-    let final_room = rooms.get(&final_room).unwrap();
-
-    get(&prev_point, &final_room.1).unwrap()
-}
-
 pub fn part_one(input: &str) -> Option<u64> {
     let rooms = parse(input);
     let scale = rooms.iter().next().unwrap().1.0.first().unwrap().len();
 
-    for y in 0..25 {
-        for x in 0..25 {
-            let c = mundane(&(x, y), scale, 4, &rooms);
-            print!("{c}");
+    for (c, room) in rooms {
+        dbg!(c);
+        let mundane = room.1;
+
+        // rooms can only be entered and exited from left, top, right, or bottom
+        for x in 0..scale {
+            if get(&(x, 0), &mundane).is_none_or(|c| c != '#') {
+                assert_eq!(x, scale / 2)
+            }
+            if get(&(x, scale - 1), &mundane).is_none_or(|c| c != '#') {
+                assert_eq!(x, scale / 2)
+            }
         }
-        println!();
+
+        for y in 0..scale {
+            if get(&(0, y), &mundane).is_none_or(|c| c != '#') {
+                assert_eq!(y, scale / 2)
+            }
+            if get(&(scale - 1, y), &mundane).is_none_or(|c| c != '#') {
+                assert_eq!(y, scale / 2)
+            }
+        }
     }
 
     None
