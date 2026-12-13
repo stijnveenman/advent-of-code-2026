@@ -134,51 +134,32 @@ fn count_merged(lines: &[Line]) -> BTreeMap<isize, isize> {
                 Ordering::Equal => todo!(),
                 Ordering::Less => {
                     for (start, end) in &ranges {
-                        let (lower, upper) = split_range(*start, *end, at - 1);
-
-                        if let Some(lower) = lower {
-                            let next_start = backsolve_normalized(normalized, lower.0);
-                            let next_end = backsolve_normalized(normalized, lower.1);
-
-                            if let Some(next) = split_range(next_start, next_end, at - 1).0 {
-                                insert_range(next.0, next.1, &mut next_ranges);
-                            }
+                        if let Some(upper) = split_range(*start, *end, at - 1).1 {
+                            insert_range(upper.0, upper.1, &mut next_ranges);
                         }
 
-                        if let Some(upper) = upper {
-                            insert_range(upper.0, upper.1, &mut next_ranges);
+                        let next_start = backsolve_normalized(normalized, *start);
+                        let next_end = backsolve_normalized(normalized, *end);
 
-                            let next_start = backsolve_normalized(normalized, upper.0);
-                            let next_end = backsolve_normalized(normalized, upper.1);
-
-                            if let Some(next) = split_range(next_start, next_end, at - 1).0 {
-                                insert_range(next.0, next.1, &mut next_ranges);
-                            }
+                        if let Some(next) = split_range(next_start, next_end, at - 1).0 {
+                            insert_range(next.0, next.1, &mut next_ranges);
                         }
                     }
                 }
                 Ordering::Greater => {
                     for (start, end) in &ranges {
-                        let (lower, upper) = split_range(*start, *end, at);
-
-                        if let Some(upper) = upper {
-                            let next_start = backsolve_normalized(normalized, upper.0);
-                            let next_end = backsolve_normalized(normalized, upper.1);
-
-                            if let Some(next) = split_range(next_start, next_end, at).1 {
-                                insert_range(next.0, next.1, &mut next_ranges);
-                            }
+                        // anything already below condition passes straight through
+                        if let Some(lower) = split_range(*start, *end, at).0 {
+                            insert_range(lower.0, lower.1, &mut next_ranges);
                         }
 
-                        if let Some(lower) = lower {
-                            insert_range(lower.0, lower.1, &mut next_ranges);
+                        // anything with the function applied, and THEN above the condition is also
+                        // possible
+                        let next_start = backsolve_normalized(normalized, *start);
+                        let next_end = backsolve_normalized(normalized, *end);
 
-                            let next_start = backsolve_normalized(normalized, lower.0);
-                            let next_end = backsolve_normalized(normalized, lower.1);
-
-                            if let Some(next) = split_range(next_start, next_end, at).1 {
-                                insert_range(next.0, next.1, &mut next_ranges);
-                            }
+                        if let Some(next) = split_range(next_start, next_end, at).1 {
+                            insert_range(next.0, next.1, &mut next_ranges);
                         }
                     }
                 }
