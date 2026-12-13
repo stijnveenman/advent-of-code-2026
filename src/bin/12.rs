@@ -18,7 +18,6 @@ fn neighbours(point: &Point, grid: &Grid) -> impl Iterator<Item = Point> {
     NEIGHBOUR_OFFSETS
         .iter()
         .map(|offset| add(point, offset.0, offset.1))
-        .filter(|point| get(point, grid).is_some_and(|c| c == '.' || c == 'S'))
 }
 
 #[allow(dead_code)]
@@ -143,7 +142,7 @@ fn assert_connections(room: &Grid, connections: &Connections) {
 }
 
 fn find_basic_path(start: &Point, end: &Point, grid: &Grid) -> Option<usize> {
-    let mut stack = BTreeSet::from([(1, *start)]);
+    let mut stack = BTreeSet::from([(0, *start)]);
     let mut visisted = FxHashSet::default();
     visisted.insert(*start);
 
@@ -154,7 +153,7 @@ fn find_basic_path(start: &Point, end: &Point, grid: &Grid) -> Option<usize> {
             }
 
             if n == *end {
-                return Some(cost + 2);
+                return Some(cost);
             }
 
             if get(&n, grid).is_some_and(|c| c == '.') {
@@ -222,8 +221,13 @@ fn find_connections(room: &Grid) -> RoomConnections {
     .combinations(2)
     {
         let [a, b] = combination.as_array().unwrap();
+        let rev = reverse(&a.0);
+        let start = add(&a.1, rev.0, rev.1);
 
-        if let Some(path) = find_basic_path(&a.1, &b.1, room) {
+        let rev = reverse(&b.0);
+        let end = add(&b.1, rev.0, rev.1);
+
+        if let Some(path) = find_basic_path(&start, &end, room) {
             let v = connections.entry(a.0).or_insert(vec![]);
             v.push((reverse(&b.0), path));
 
@@ -253,7 +257,10 @@ fn find_linked_connections(room: &Grid, connections: &Connections) -> RoomConnec
         let rev = reverse(&a.0);
         let start = add(&a.1, rev.0, rev.1);
 
-        if let Some(path) = find_linked_path(&start, a.0, &b.1, room, connections) {
+        let rev = reverse(&b.0);
+        let end = add(&b.1, rev.0, rev.1);
+
+        if let Some(path) = find_linked_path(&start, a.0, &end, room, connections) {
             let v = room_connections.entry(a.0).or_insert(vec![]);
             v.push((reverse(&b.0), path));
 
@@ -325,7 +332,7 @@ pub fn part_one(input: &str) -> Option<usize> {
     from_left
         .iter()
         .find(|path| path.0 == (1, 0))
-        .map(|path| path.1)
+        .map(|path| path.1 - 1) // don't count starting square
 }
 
 #[cfg(test)]
@@ -355,12 +362,13 @@ mod tests {
         let path = find_linked_path(
             &(-1, 2),
             (1, 0),
-            &(4, 2),
+            &(5, 2),
             recursive.get(&'T').unwrap(),
             &connections,
         );
 
-        assert_eq!(path, Some(40));
+        // test input doesn't count S
+        assert_eq!(path, Some(41));
     }
 
     #[test]
@@ -387,7 +395,8 @@ mod tests {
             .find(|path| path.0 == (1, 0))
             .map(|path| path.1);
 
-        assert_eq!(to_right, Some(40));
+        // test input doesn't count S
+        assert_eq!(to_right, Some(40 + 1));
     }
 
     #[test]
@@ -415,6 +424,7 @@ mod tests {
             &connections,
         );
 
-        assert_eq!(path, Some(40 * 5));
+        // test input doesn't count S
+        assert_eq!(path, Some(41 * 5));
     }
 }
