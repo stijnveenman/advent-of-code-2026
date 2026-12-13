@@ -1,4 +1,4 @@
-use std::vec::Vec;
+use std::{ops::Rem, vec::Vec};
 
 use itertools::Itertools;
 use rustc_hash::FxHashMap;
@@ -6,11 +6,13 @@ use rustc_hash::FxHashMap;
 advent_of_code::solution!(12, 1);
 
 type Grid = Vec<Vec<char>>;
+type Point = (usize, usize);
 /// (recursive, mundane)
 type Room = (Grid, Grid);
+type Rooms = FxHashMap<char, Room>;
 
 const NEIGHBOUR_OFFSETS: [(isize, isize); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
-fn neighbours(point: &(usize, usize), grid: &Grid) -> impl Iterator<Item = (usize, usize)> {
+fn neighbours(point: &Point, grid: &Grid) -> impl Iterator<Item = Point> {
     NEIGHBOUR_OFFSETS
         .iter()
         .map(|offset| add(point, offset.0, offset.1))
@@ -46,31 +48,52 @@ fn parse_room(input: &str) -> (char, Room) {
     (room_name, (recursive, mundane))
 }
 
-fn get(point: &(usize, usize), grid: &Grid) -> Option<char> {
+fn get(point: &Point, grid: &Grid) -> Option<char> {
     grid.get(point.1)
         .and_then(|line| line.get(point.0).cloned())
 }
 
-fn add(point: &(usize, usize), x: isize, y: isize) -> (usize, usize) {
+fn add(point: &Point, x: isize, y: isize) -> Point {
     (
         point.0.wrapping_add_signed(x),
         point.1.wrapping_add_signed(y),
     )
 }
 
-fn points(grid: &Grid) -> impl Iterator<Item = (usize, usize)> {
+fn grid_points(grid: &Grid) -> impl Iterator<Item = Point> {
     grid.iter()
         .enumerate()
         .flat_map(|(y, line)| (0..line.len()).map(move |x| (x, y)))
 }
 
-fn parse(input: &str) -> FxHashMap<char, Room> {
+fn points(width: usize, height: usize) -> impl Iterator<Item = Point> {
+    (0..height).flat_map(move |y| (0..width).map(move |x| (x, y)))
+}
+
+fn parse(input: &str) -> Rooms {
     input.split("\n\n\n").map(parse_room).collect()
+}
+
+fn lookup(point: &Point, scale: usize, rooms: &Rooms) -> char {
+    let t = rooms.get(&'T').unwrap();
+
+    let room = get(&(point.0 / scale, point.1 / scale), &t.0).unwrap();
+
+    let room_grid = rooms.get(&room).unwrap();
+    get(&(point.0.rem(scale), point.1.rem(scale)), &room_grid.1).unwrap()
 }
 
 pub fn part_one(input: &str) -> Option<u64> {
     let rooms = parse(input);
-    dbg!(rooms);
+    let scale = rooms.iter().next().unwrap().1.0.first().unwrap().len();
+
+    for point in points(25, 25) {
+        let c = lookup(&point, scale, &rooms);
+        print!("{c}");
+        if point.0 == 24 {
+            println!();
+        }
+    }
 
     None
 }
