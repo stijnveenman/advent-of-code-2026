@@ -1,4 +1,3 @@
-use core::panic;
 use std::{
     collections::{BTreeSet, VecDeque},
     ops::Add,
@@ -253,9 +252,7 @@ fn find_linked_connections(room: &Grid, connections: &Connections) -> RoomConnec
         let [a, b] = combination.as_array().unwrap();
         let rev = reverse(&a.0);
         let start = add(&a.1, rev.0, rev.1);
-        dbg!(start);
 
-        println!("{a:?} - {b:?}");
         if let Some(path) = find_linked_path(&start, a.0, &b.1, room, connections) {
             let v = room_connections.entry(a.0).or_insert(vec![]);
             v.push((reverse(&b.0), path));
@@ -301,35 +298,34 @@ fn find_linked_path(
     None
 }
 
-pub fn part_one(input: &str) -> Option<u64> {
+pub fn part_one(input: &str) -> Option<usize> {
     let (recursive, mundane) = parse(input);
     // let scale = rooms.iter().next().unwrap().1.0.first().unwrap().len();
 
-    let connections: Connections = mundane
+    let mut connections: Connections = mundane
         .iter()
         .map(|(c, room)| (*c, find_connections(room)))
         .collect();
 
-    // for room in &connections {
-    //     println!("--- {} ---", room.0);
-    //     render_connections(room.1);
-    // }
+    for _ in 0..=8 {
+        for room in &connections {
+            assert_connections(recursive.get(room.0).unwrap(), &connections);
+        }
 
-    for room in &connections {
-        assert_connections(recursive.get(room.0).unwrap(), &connections);
+        connections = recursive
+            .iter()
+            .map(|(c, room)| (*c, find_linked_connections(room, &connections)))
+            .collect();
     }
 
-    let path = find_linked_path(
-        &(-1, 2),
-        (1, 0),
-        &(4, 2),
-        recursive.get(&'T').unwrap(),
-        &connections,
-    );
+    let room_connections = connections.get(&'T').unwrap();
 
-    dbg!(path);
+    let from_left = room_connections.get(&(1, 0)).unwrap();
 
-    None
+    from_left
+        .iter()
+        .find(|path| path.0 == (1, 0))
+        .map(|path| path.1)
 }
 
 #[cfg(test)]
