@@ -1,7 +1,7 @@
-use std::{ops::Rem, result, vec::Vec};
+use std::{collections::VecDeque, ops::Rem, result, vec::Vec};
 
 use itertools::Itertools;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 advent_of_code::solution!(12, 1);
 
@@ -17,6 +17,13 @@ fn neighbours(point: &Point, grid: &Grid) -> impl Iterator<Item = Point> {
         .iter()
         .map(|offset| add(point, offset.0, offset.1))
         .filter(|point| get(point, grid).is_some_and(|c| c == '.' || c == 'S'))
+}
+
+#[allow(dead_code)]
+fn render(grid: &Grid) {
+    for line in grid {
+        println!("{}", line.iter().join(""));
+    }
 }
 
 fn parse_room(input: &str) -> (char, Room) {
@@ -73,34 +80,111 @@ fn points(width: usize, height: usize) -> impl Iterator<Item = Point> {
 fn parse(input: &str) -> Rooms {
     input.split("\n\n\n").map(parse_room).collect()
 }
-pub fn part_one(input: &str) -> Option<u64> {
-    let rooms = parse(input);
-    let scale = rooms.iter().next().unwrap().1.0.first().unwrap().len();
 
-    for (c, room) in rooms {
-        dbg!(c);
-        let mundane = room.1;
+fn expand(room: &Grid, rooms: &Rooms, depth: usize) -> Grid {
+    let mut new_grid = Vec::new();
 
-        // rooms can only be entered and exited from left, top, right, or bottom
-        for x in 0..scale {
-            if get(&(x, 0), &mundane).is_none_or(|c| c != '#') {
-                assert_eq!(x, scale / 2)
-            }
-            if get(&(x, scale - 1), &mundane).is_none_or(|c| c != '#') {
-                assert_eq!(x, scale / 2)
-            }
-        }
+    for row in room {
+        let c = row
+            .iter()
+            .map(|c| {
+                if depth == 0 {
+                    &rooms.get(c).unwrap().1
+                } else {
+                    &rooms.get(c).unwrap().0
+                }
+            })
+            .collect_vec();
 
-        for y in 0..scale {
-            if get(&(0, y), &mundane).is_none_or(|c| c != '#') {
-                assert_eq!(y, scale / 2)
-            }
-            if get(&(scale - 1, y), &mundane).is_none_or(|c| c != '#') {
-                assert_eq!(y, scale / 2)
-            }
+        for i in 0..5 {
+            let n = c.iter().flat_map(|c| &c[i]).copied().collect_vec();
+            new_grid.push(n);
         }
     }
 
+    if depth > 0 {
+        expand(&new_grid, rooms, depth - 1)
+    } else {
+        new_grid
+    }
+}
+
+fn find_path(start: &Point, room: &Grid) {
+    if get(start, room).is_none_or(|c| c == '#') {
+        return;
+    }
+    let size = room.len() - 1;
+
+    let mut stack = VecDeque::from([*start]);
+    let mut visisted = FxHashSet::default();
+    visisted.insert(*start);
+
+    while let Some(current) = stack.pop_back() {
+        for n in neighbours(&current, room) {
+            if visisted.contains(&n) {
+                continue;
+            }
+
+            if get(&n, room).is_some_and(|c| c == '.') {
+                stack.push_back(n);
+                visisted.insert(n);
+            }
+
+            if n.0 == 0 || n.0 == size || n.1 == 0 || n.1 == size {
+                println!("{start:?} -> {n:?}");
+            }
+        }
+    }
+}
+
+fn find_connections(c: char, rooms: &Rooms) {
+    println!("\n--- {c} ---");
+    let room = expand(&rooms.get(&c).unwrap().0, rooms, 3);
+
+    let size = room.len() - 1;
+    println!("-- {size} --");
+
+    // render(&room);
+    for y in 0..room.len() {
+        find_path(&(0, y), &room);
+        find_path(&(y, 0), &room);
+        find_path(&(size, y), &room);
+        find_path(&(y, size), &room);
+    }
+}
+
+pub fn part_one(input: &str) -> Option<u64> {
+    let rooms = parse(input);
+    // let scale = rooms.iter().next().unwrap().1.0.first().unwrap().len();
+
+    for room in rooms.keys() {
+        find_connections(*room, &rooms);
+    }
+
+    // for (c, room) in rooms {
+    //     dbg!(c);
+    //     let mundane = room.1;
+    //
+    //     // rooms can only be entered and exited from left, top, right, or bottom
+    //     for x in 0..scale {
+    //         if get(&(x, 0), &mundane).is_none_or(|c| c != '#') {
+    //             assert_eq!(x, scale / 2)
+    //         }
+    //         if get(&(x, scale - 1), &mundane).is_none_or(|c| c != '#') {
+    //             assert_eq!(x, scale / 2)
+    //         }
+    //     }
+    //
+    //     for y in 0..scale {
+    //         if get(&(0, y), &mundane).is_none_or(|c| c != '#') {
+    //             assert_eq!(y, scale / 2)
+    //         }
+    //         if get(&(scale - 1, y), &mundane).is_none_or(|c| c != '#') {
+    //             assert_eq!(y, scale / 2)
+    //         }
+    //     }
+    // }
+    //
     None
 }
 
