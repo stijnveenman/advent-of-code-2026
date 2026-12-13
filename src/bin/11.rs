@@ -2,7 +2,7 @@ use std::{cmp::Ordering, collections::BTreeMap};
 
 use itertools::Itertools;
 
-advent_of_code::solution!(11, 2);
+advent_of_code::solution!(11);
 
 #[derive(Debug)]
 enum Insruction {
@@ -54,10 +54,6 @@ fn normalise(line: &Insruction) -> (isize, isize) {
         Insruction::AccPlus(acc) => (1, *acc),
         Insruction::MinusAcc(acc) => (-1, *acc),
     }
-}
-
-fn solve_normalized(lhs: (isize, isize), accumulator: isize) -> isize {
-    lhs.0 * accumulator + lhs.1
 }
 
 fn backsolve_normalized(lhs: (isize, isize), accumulator: isize) -> isize {
