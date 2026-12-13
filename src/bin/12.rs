@@ -247,7 +247,6 @@ fn find_linked_path(
 
     while let Some((cost, current, direction)) = stack.pop_first() {
         let current = add(&current, direction.0, direction.1);
-        println!("{current:?} - {cost}");
         if current == *end {
             return Some(cost);
         }
@@ -306,5 +305,30 @@ mod tests {
     fn test_part_one() {
         let result = part_one(&advent_of_code::template::read_file("examples", DAY));
         assert_eq!(result, Some(19472200));
+    }
+
+    #[test]
+    fn test_linked_path() {
+        let (recursive, mundane) = parse(&advent_of_code::template::read_file("examples", DAY));
+        // let scale = rooms.iter().next().unwrap().1.0.first().unwrap().len();
+
+        let connections: Connections = mundane
+            .iter()
+            .map(|(c, room)| (*c, find_connections(room)))
+            .collect();
+
+        for room in &connections {
+            assert_connections(recursive.get(room.0).unwrap(), &connections);
+        }
+
+        let path = find_linked_path(
+            &(-1, 2),
+            (1, 0),
+            &(4, 2),
+            recursive.get(&'T').unwrap(),
+            &connections,
+        );
+
+        assert_eq!(path, Some(40));
     }
 }
