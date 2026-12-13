@@ -170,41 +170,71 @@ fn find_basic_path(start: &Point, end: &Point, grid: &Grid) -> Option<usize> {
     None
 }
 
-fn assert_connection(start: &Point, room: &Grid, connections: &Connections) {
-    let mut stack = VecDeque::from([(*start, (0, 1))]);
+fn expand(room: &Grid, rooms: &Rooms) -> Grid {
+    let mut new_grid = Vec::new();
+
+    for row in room {
+        let c = row.iter().map(|c| rooms.get(c).unwrap()).collect_vec();
+
+        for i in 0..c.first().unwrap().len() {
+            let n = c.iter().flat_map(|c| &c[i]).copied().collect_vec();
+            new_grid.push(n);
+        }
+    }
+
+    new_grid
+}
+
+fn assert_connection(start: &Point, direction: Point, room: &Grid, connections: &Connections) {
+    let mut stack = VecDeque::from([(*start, direction)]);
     let mut visisted = FxHashSet::default();
-    visisted.insert((*start, (0, 1)));
+    visisted.insert((*start, direction));
 
-    println!("-- {start:?} --");
+    let size = (room.len()) as isize;
 
+    println!("start {start:?} from {direction:?}");
     while let Some((current, direction)) = stack.pop_back() {
-        println!("{current:?} - {direction:?}");
-
+        let current = add(&current, direction.0, direction.1);
         if let Some(c) = get(&current, room) {
+            println!("{c} - {current:?} - {direction:?}");
             let connections = connections.get(&c).unwrap();
             let Some(connections) = connections.get(&direction) else {
                 continue;
             };
             for n in connections {
-                let next = add(&current, direction.0, direction.1);
-                if visisted.contains(&(next, n.0)) {
+                if visisted.contains(&(current, n.0)) {
                     continue;
                 }
 
-                stack.push_back((next, n.0));
-                visisted.insert((next, n.0));
+                println!("\t{current:?} - {:?}", n.0);
+                // assert!(
+                //     !(*start == (0, 2) && direction == (0, 1) && next == (0, 3) && n.0 == (-1, 0))
+                // );
+
+                stack.push_back((current, n.0));
+                visisted.insert((current, n.0));
             }
         } else {
-            let next = add(&current, direction.0, direction.1);
-            println!("next: {next:?}");
-            panic!("test");
+            assert!(
+                current.0 == size / 2 || current.1 == size / 2,
+                "expected point {current:?} to be in the middle on x or y, size {size}"
+            );
         }
     }
 }
 
 fn assert_connections(room: &Grid, connections: &Connections) {
-    for x in 0..room.len() {
-        assert_connection(&(x as isize, 0), room, connections);
+    let size = (room.len()) as isize;
+    for i in 0..room.len() {
+        // left edge moving right
+        assert_connection(&(-1, i as isize), (1, 0), room, connections);
+        // right edge moving left
+        assert_connection(&(size, i as isize), (-1, 0), room, connections);
+
+        // top edge moving down
+        assert_connection(&(i as isize, -1), (0, 1), room, connections);
+        // bottm edge moving up
+        assert_connection(&(i as isize, size), (0, -1), room, connections);
     }
 }
 
@@ -213,9 +243,14 @@ pub fn part_one(input: &str) -> Option<u64> {
     // let scale = rooms.iter().next().unwrap().1.0.first().unwrap().len();
 
     let connections: Connections = mundane
-        .into_iter()
-        .map(|(c, room)| (c, find_connections(&room)))
+        .iter()
+        .map(|(c, room)| (*c, find_connections(room)))
         .collect();
+
+    for room in &connections {
+        println!("--- {} ---", room.0);
+        render_connections(room.1);
+    }
 
     for room in &connections {
         println!("--- {} ---", room.0);
