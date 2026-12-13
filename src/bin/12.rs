@@ -389,4 +389,32 @@ mod tests {
 
         assert_eq!(to_right, Some(40));
     }
+
+    #[test]
+    fn test_assumption() {
+        let (mut recursive, mundane) = parse(&advent_of_code::template::read_file("examples", DAY));
+
+        let mut connections: Connections = mundane
+            .iter()
+            .map(|(c, room)| (*c, find_connections(room)))
+            .collect();
+
+        connections = recursive
+            .iter()
+            .map(|(c, room)| (*c, find_linked_connections(room, &connections)))
+            .collect();
+
+        let t = recursive.get_mut(&'T').unwrap();
+        t[2] = vec!['T', 'T', 'T', 'T', 'T'];
+
+        let path = find_linked_path(
+            &(-1, 2),
+            (1, 0),
+            &(5, 2),
+            recursive.get(&'T').unwrap(),
+            &connections,
+        );
+
+        assert_eq!(path, Some(40 * 5));
+    }
 }
