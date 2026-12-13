@@ -76,7 +76,7 @@ fn parse(input: &str) -> Rooms {
 
 fn recursive(point: &Point, scale: usize, depth: u32, rooms: &Rooms) -> char {
     let room_point = (point.0 / scale, point.1 / scale);
-    let prev_point = (room_point.0.rem(scale), room_point.1.rem(scale));
+    let prev_point = (point.0.rem(scale), point.1.rem(scale));
 
     let room = if depth == 0 {
         'T'
@@ -101,12 +101,12 @@ pub fn part_one(input: &str) -> Option<u64> {
     let rooms = parse(input);
     let scale = rooms.iter().next().unwrap().1.0.first().unwrap().len();
 
-    for point in points(70, 26) {
-        let c = mundane(&point, scale, 8, &rooms);
-        print!("{c}");
-        if point.0 == 69 {
-            println!();
+    for y in 0..25 {
+        for x in 0..25 {
+            let c = mundane(&(x, y), scale, 4, &rooms);
+            print!("{c}");
         }
+        println!();
     }
 
     None
