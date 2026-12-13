@@ -1,7 +1,4 @@
-use std::{
-    cmp::Ordering,
-    collections::{BTreeMap, HashMap},
-};
+use std::{cmp::Ordering, collections::BTreeMap};
 
 use itertools::Itertools;
 
@@ -52,11 +49,6 @@ fn parse(input: &str) -> Vec<Line> {
         .collect_vec()
 }
 
-fn merge(lhs: (isize, isize), rhs: (isize, isize)) -> (isize, isize) {
-    let lhs = (lhs.0 * rhs.0, lhs.1 * rhs.0);
-    (lhs.0, lhs.1 + rhs.1)
-}
-
 fn normalise(line: &Insruction) -> (isize, isize) {
     match line {
         Insruction::AccPlus(acc) => (1, *acc),
@@ -73,14 +65,12 @@ fn backsolve_normalized(lhs: (isize, isize), accumulator: isize) -> isize {
 }
 
 fn solve_with(mut accumulator: isize, input: &[Line]) -> isize {
-    println!("\n<-- {accumulator} -->");
     for line in input {
         let Line(instruction, condition) = line;
 
         if let Some(condition) = condition
             && accumulator.cmp(&condition.0) != condition.1
         {
-            println!("dd {line:?}");
             continue;
         }
 
@@ -88,35 +78,8 @@ fn solve_with(mut accumulator: isize, input: &[Line]) -> isize {
             Insruction::AccPlus(i) => accumulator + i,
             Insruction::MinusAcc(i) => i - accumulator,
         };
-
-        println!("{accumulator}");
     }
     accumulator
-}
-
-fn merge_range(item: isize, map: &mut BTreeMap<isize, isize>) {
-    if let Some((from, to)) = map.range(..=(item + 1)).next_back() {
-        let from = *from;
-        let to = *to;
-
-        if (from..=to).contains(&item) {
-            return;
-        }
-
-        if to == item - 1 {
-            map.remove(&from);
-            map.insert(from, item);
-            return;
-        }
-
-        if from == item + 1 {
-            map.remove(&from);
-            map.insert(item, to);
-            return;
-        }
-    };
-
-    map.insert(item, item);
 }
 
 fn insert_range(start: isize, end: isize, ranges: &mut BTreeMap<isize, isize>) {
@@ -163,16 +126,8 @@ fn count_merged(lines: &[Line]) -> BTreeMap<isize, isize> {
     let mut ranges = BTreeMap::from([(2026isize, 2026isize)]);
     let mut next_ranges = BTreeMap::default();
 
-    for (index, line) in lines.iter().enumerate().rev() {
+    for line in lines.iter().rev() {
         let normalized = normalise(&line.0);
-        // println!("\n{line:?}");
-        // dbg!(&ranges);
-
-        println!(
-            "{} - {} actual ranges",
-            index,
-            ranges.iter().filter(|f| f.0 != f.1).count()
-        );
 
         match line.1 {
             Some(Condition(at, ord)) => match ord {
@@ -184,7 +139,10 @@ fn count_merged(lines: &[Line]) -> BTreeMap<isize, isize> {
                         if let Some(lower) = lower {
                             let next_start = backsolve_normalized(normalized, lower.0);
                             let next_end = backsolve_normalized(normalized, lower.1);
-                            insert_range(next_start, next_end, &mut next_ranges);
+
+                            if let Some(next) = split_range(next_start, next_end, at - 1).0 {
+                                insert_range(next.0, next.1, &mut next_ranges);
+                            }
                         }
 
                         if let Some(upper) = upper {
@@ -193,26 +151,10 @@ fn count_merged(lines: &[Line]) -> BTreeMap<isize, isize> {
                             let next_start = backsolve_normalized(normalized, upper.0);
                             let next_end = backsolve_normalized(normalized, upper.1);
 
-                            if let Some(next) = split_range(next_start, next_end, at).0 {
+                            if let Some(next) = split_range(next_start, next_end, at - 1).0 {
                                 insert_range(next.0, next.1, &mut next_ranges);
                             }
                         }
-
-                        // if *start < at {
-                        //     let next_start = backsolve_normalized(normalized, *start);
-                        //     let next_end = backsolve_normalized(normalized, *end);
-                        //     next_ranges.insert(next_start, next_end);
-                        //     continue;
-                        // }
-                        //
-                        // next_ranges.insert(*start, *end);
-                        //
-                        // let next_start = backsolve_normalized(normalized, *start);
-                        // let next_end = backsolve_normalized(normalized, *end);
-                        //
-                        // if next_start <= at && next_end <= at {
-                        //     next_ranges.insert(next_start, next_end);
-                        // }
                     }
                 }
                 Ordering::Greater => {
@@ -222,7 +164,10 @@ fn count_merged(lines: &[Line]) -> BTreeMap<isize, isize> {
                         if let Some(upper) = upper {
                             let next_start = backsolve_normalized(normalized, upper.0);
                             let next_end = backsolve_normalized(normalized, upper.1);
-                            insert_range(next_start, next_end, &mut next_ranges);
+
+                            if let Some(next) = split_range(next_start, next_end, at).1 {
+                                insert_range(next.0, next.1, &mut next_ranges);
+                            }
                         }
 
                         if let Some(lower) = lower {
@@ -231,36 +176,15 @@ fn count_merged(lines: &[Line]) -> BTreeMap<isize, isize> {
                             let next_start = backsolve_normalized(normalized, lower.0);
                             let next_end = backsolve_normalized(normalized, lower.1);
 
-                            if let Some(next) = split_range(next_start, next_end, at - 1).1 {
+                            if let Some(next) = split_range(next_start, next_end, at).1 {
                                 insert_range(next.0, next.1, &mut next_ranges);
                             }
                         }
-
-                        // if *start > at {
-                        //     let next_start = backsolve_normalized(normalized, *start);
-                        //     let next_end = backsolve_normalized(normalized, *end);
-                        //     next_ranges.insert(next_start, next_end);
-                        //     continue;
-                        // }
-                        //
-                        // next_ranges.insert(*start, *end);
-                        //
-                        // let next_start = backsolve_normalized(normalized, *start);
-                        // let next_end = backsolve_normalized(normalized, *end);
-                        //
-                        // if next_start >= at && next_end >= at {
-                        //     next_ranges.insert(next_start, next_end);
-                        // }
                     }
                 }
             },
             None => {
                 for (start, end) in &ranges {
-                    // next_ranges.insert(
-                    //     backsolve_normalized(normalized, *start),
-                    //     backsolve_normalized(normalized, *end),
-                    // );
-
                     insert_range(
                         backsolve_normalized(normalized, *start),
                         backsolve_normalized(normalized, *end),
@@ -274,18 +198,13 @@ fn count_merged(lines: &[Line]) -> BTreeMap<isize, isize> {
         next_ranges.clear();
     }
 
-    // dbg!(&ranges);
     ranges
 }
 
 pub fn part_one(input: &str) -> Option<isize> {
     let input = parse(input);
-    // let map = build_sections(&input);
 
     let accumulator = solve_with(2026, &input);
-
-    // let function = map.range(..2026).next_back().unwrap();
-    // assert_eq!(solve_normalized(*function.1, 2026), accumulator);
 
     Some(accumulator)
 }
@@ -294,7 +213,10 @@ pub fn part_two(input: &str) -> Option<isize> {
     let input = parse(input);
 
     let sections = count_merged(&input);
-    let result = sections.iter().map(|(start, end)| (end + 1) - start).sum();
+    let result = sections
+        .iter()
+        .map(|(start, end)| (end + 1) - start)
+        .sum::<isize>();
 
     Some(result)
 }
@@ -364,27 +286,5 @@ mod tests {
         assert!(find(503).is_some());
         assert!(find(504).is_some());
         assert!(find(507).is_some());
-    }
-
-    #[test]
-    fn test_normalise_merge() {
-        // an input without any if
-        let input = advent_of_code::template::read_file("examples", DAY)
-            .lines()
-            .map(|line| line.split("if").next().unwrap().trim())
-            .join("\n");
-
-        let input = parse(&input);
-
-        let normalized = input
-            .iter()
-            .fold((1, 0), |lhs, rhs| merge(lhs, normalise(&rhs.0)));
-
-        let result = solve_normalized(normalized, 2026);
-
-        assert_eq!(result, solve_with(2026, &input));
-
-        dbg!(normalized);
-        assert_eq!(backsolve_normalized(normalized, result), 2026);
     }
 }
