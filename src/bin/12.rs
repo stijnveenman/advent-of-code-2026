@@ -75,55 +75,36 @@ fn parse(input: &str) -> Rooms {
 }
 
 fn recursive(point: &Point, scale: usize, depth: u32, rooms: &Rooms) -> char {
-    let pscale = scale.pow(depth);
-
-    let prev_point = (point.0.rem(scale), point.1.rem(scale));
     let room_point = (point.0 / scale, point.1 / scale);
+    let prev_point = (room_point.0.rem(scale), room_point.1.rem(scale));
 
-    // dbg!(point, prev_point, pscale);
-
-    if depth == 1 {
-        let room = rooms.get(&'T').unwrap();
-
-        let final_room = get(&room_point, &room.0).unwrap();
-        let final_room = rooms.get(&final_room).unwrap();
-
-        get(&prev_point, &final_room.0).unwrap()
+    let room = if depth == 0 {
+        'T'
     } else {
-        let next_room = recursive(&room_point, scale, depth - 1, rooms);
-        let next_room = rooms.get(&next_room).unwrap();
+        recursive(&room_point, scale, depth - 1, rooms)
+    };
 
-        get(&prev_point, &next_room.0).unwrap()
-    }
+    let next_room = rooms.get(&room).unwrap();
+    get(&prev_point, &next_room.0).unwrap()
 }
 
 fn mundane(point: &Point, scale: usize, depth: u32, rooms: &Rooms) -> char {
     let prev_point = (point.0.rem(scale), point.1.rem(scale));
 
     let final_room = recursive(point, scale, depth, rooms);
-    return final_room;
     let final_room = rooms.get(&final_room).unwrap();
 
     get(&prev_point, &final_room.1).unwrap()
-}
-
-fn lookup(point: &Point, scale: usize, rooms: &Rooms) -> char {
-    let t = rooms.get(&'T').unwrap();
-
-    let room = get(&(point.0 / scale, point.1 / scale), &t.0).unwrap();
-
-    let room_grid = rooms.get(&room).unwrap();
-    get(&(point.0.rem(scale), point.1.rem(scale)), &room_grid.1).unwrap()
 }
 
 pub fn part_one(input: &str) -> Option<u64> {
     let rooms = parse(input);
     let scale = rooms.iter().next().unwrap().1.0.first().unwrap().len();
 
-    for point in points(40, 40) {
-        let c = mundane(&point, scale, 2, &rooms);
+    for point in points(70, 26) {
+        let c = mundane(&point, scale, 8, &rooms);
         print!("{c}");
-        if point.0 == 39 {
+        if point.0 == 69 {
             println!();
         }
     }
