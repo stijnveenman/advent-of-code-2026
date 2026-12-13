@@ -1,9 +1,4 @@
-use std::{
-    collections::{BTreeSet, VecDeque},
-    ops::Rem,
-    result,
-    vec::Vec,
-};
+use std::{collections::BTreeSet, ops::Add, vec::Vec};
 
 use itertools::Itertools;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -11,10 +6,8 @@ use rustc_hash::{FxHashMap, FxHashSet};
 advent_of_code::solution!(12, 1);
 
 type Grid = Vec<Vec<char>>;
-type Point = (usize, usize);
-/// (recursive, mundane)
-type Room = (Grid, Grid);
-type Rooms = FxHashMap<char, Room>;
+type Point = (isize, isize);
+type Rooms = FxHashMap<char, Grid>;
 
 const NEIGHBOUR_OFFSETS: [(isize, isize); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
 fn neighbours(point: &Point, grid: &Grid) -> impl Iterator<Item = Point> {
@@ -31,7 +24,7 @@ fn render(grid: &Grid) {
     }
 }
 
-fn parse_room(input: &str) -> (char, Room) {
+fn parse_room(input: &str) -> (char, Grid, Grid) {
     let mut blocks = input.split("\n\n");
 
     let room_name = blocks
@@ -57,51 +50,45 @@ fn parse_room(input: &str) -> (char, Room) {
         .map(|line| line.chars().collect_vec())
         .collect_vec();
 
-    (room_name, (recursive, mundane))
+    (room_name, recursive, mundane)
 }
 
 fn get(point: &Point, grid: &Grid) -> Option<char> {
-    grid.get(point.1)
-        .and_then(|line| line.get(point.0).cloned())
+    if point.0 < 0 || point.1 < 0 {
+        return None;
+    }
+
+    grid.get(point.1.cast_unsigned())
+        .and_then(|line| line.get(point.0.cast_unsigned()).cloned())
 }
 
 fn add(point: &Point, x: isize, y: isize) -> Point {
-    (
-        point.0.wrapping_add_signed(x),
-        point.1.wrapping_add_signed(y),
-    )
+    (point.0.add(x), point.1.add(y))
 }
 
 fn grid_points(grid: &Grid) -> impl Iterator<Item = Point> {
     grid.iter()
         .enumerate()
-        .flat_map(|(y, line)| (0..line.len()).map(move |x| (x, y)))
+        .flat_map(|(y, line)| (0..line.len()).map(move |x| (x as isize, y as isize)))
 }
 
 fn points(width: usize, height: usize) -> impl Iterator<Item = Point> {
-    (0..height).flat_map(move |y| (0..width).map(move |x| (x, y)))
+    (0..height).flat_map(move |y| (0..width).map(move |x| (x as isize, y as isize)))
 }
 
-fn parse(input: &str) -> Rooms {
-    input.split("\n\n\n").map(parse_room).collect()
-}
+fn parse(input: &str) -> (Rooms, Rooms) {
+    let mut recursive = Rooms::default();
+    let mut mundane = Rooms::default();
 
-fn expand(room: &Grid, rooms: &Rooms) -> Grid {
-    let mut new_grid = Vec::new();
-
-    for row in room {
-        let c = row.iter().map(|c| &rooms.get(c).unwrap().1).collect_vec();
-
-        for i in 0..c.first().unwrap().len() {
-            let n = c.iter().flat_map(|c| &c[i]).copied().collect_vec();
-            new_grid.push(n);
-        }
+    for (name, r, m) in input.split("\n\n\n").map(parse_room) {
+        recursive.insert(name, r);
+        mundane.insert(name, m);
     }
 
-    new_grid
+    (recursive, mundane)
 }
 
-fn find_path(start: &Point, end: &Point, grid: &Grid) -> Option<usize> {
+fn find_basic_path(start: &Point, end: &Point, grid: &Grid) -> Option<usize> {
     let mut stack = BTreeSet::from([(0, *start)]);
     let mut visisted = FxHashSet::default();
     visisted.insert(*start);
@@ -126,54 +113,71 @@ fn find_path(start: &Point, end: &Point, grid: &Grid) -> Option<usize> {
     None
 }
 
-fn find_connections(c: char, rooms: &Rooms) {
-    println!("\n--- {c} ---");
-    let room = expand(&rooms.get(&c).unwrap().0, rooms);
+fn reversve(point: &Point) -> Point {
+    (-point.0, -point.1)
+}
 
-    let size = room.len() - 1;
-    println!("-- {size} --");
+/// a from direction; ie the point (1, 0) is coming in from the left, moving right
+/// to an array of (direction, length)
+type Connections = FxHashMap<(isize, isize), Vec<((isize, isize), usize)>>;
 
-    // render(&room);
+#[allow(dead_code)]
+fn render_connections(connections: &Connections) {
+    for c in connections {
+        println!("from {:?}: ", c.0);
 
-    let left = (0, size / 2);
-    let right = (size, size / 2);
+        for c in c.1 {
+            println!("\t{:?} -> {}", c.0, c.1);
+        }
+    }
+}
 
-    dbg!(left, right);
-    dbg!(find_path(&left, &right, &room));
+fn find_connections(room: &Grid) -> Connections {
+    let size = (room.len() - 1) as isize;
+
+    // println!("\n--- {c} ---");
+    // println!("-- {size} --");
+    // render(room);
+
+    let mut connections = Connections::default();
+
+    for combination in [
+        ((1, 0), (0, size / 2)),     // from left
+        ((-1, 0), (size, size / 2)), // from right
+        ((0, 1), (size / 2, 0)),     // from top
+        ((0, -1), (size / 2, size)), // from bottom
+    ]
+    .iter()
+    .combinations(2)
+    {
+        let [a, b] = combination.as_array().unwrap();
+
+        if let Some(path) = find_basic_path(&a.1, &b.1, room) {
+            let v = connections.entry(a.0).or_insert(vec![]);
+            v.push((reversve(&b.0), path));
+
+            let v = connections.entry(b.0).or_insert(vec![]);
+            v.push((reversve(&a.0), path));
+        }
+    }
+
+    connections
 }
 
 pub fn part_one(input: &str) -> Option<u64> {
-    let rooms = parse(input);
+    let (recursive, mundane) = parse(input);
     // let scale = rooms.iter().next().unwrap().1.0.first().unwrap().len();
 
-    for room in rooms.keys() {
-        find_connections(*room, &rooms);
+    let connections: FxHashMap<_, _> = mundane
+        .into_iter()
+        .map(|(c, room)| (c, find_connections(&room)))
+        .collect();
+
+    for room in connections {
+        println!("--- {} ---", room.0);
+        render_connections(&room.1);
     }
 
-    // for (c, room) in rooms {
-    //     dbg!(c);
-    //     let mundane = room.1;
-    //
-    //     // rooms can only be entered and exited from left, top, right, or bottom
-    //     for x in 0..scale {
-    //         if get(&(x, 0), &mundane).is_none_or(|c| c != '#') {
-    //             assert_eq!(x, scale / 2)
-    //         }
-    //         if get(&(x, scale - 1), &mundane).is_none_or(|c| c != '#') {
-    //             assert_eq!(x, scale / 2)
-    //         }
-    //     }
-    //
-    //     for y in 0..scale {
-    //         if get(&(0, y), &mundane).is_none_or(|c| c != '#') {
-    //             assert_eq!(y, scale / 2)
-    //         }
-    //         if get(&(scale - 1, y), &mundane).is_none_or(|c| c != '#') {
-    //             assert_eq!(y, scale / 2)
-    //         }
-    //     }
-    // }
-    //
     None
 }
 
