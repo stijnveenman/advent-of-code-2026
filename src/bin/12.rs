@@ -93,7 +93,7 @@ fn parse(input: &str) -> (Rooms, Rooms) {
     (recursive, mundane)
 }
 
-fn reversve(point: &Point) -> Point {
+fn reverse(point: &Point) -> Point {
     (-point.0, -point.1)
 }
 
@@ -141,38 +141,6 @@ fn assert_connections(room: &Grid, connections: &Connections) {
         // bottm edge moving up
         assert_connection(&(i as isize, size), (0, -1), room, connections);
     }
-}
-
-fn find_connections(room: &Grid) -> RoomConnections {
-    let size = (room.len() - 1) as isize;
-
-    // println!("\n--- {c} ---");
-    // println!("-- {size} --");
-    // render(room);
-
-    let mut connections = RoomConnections::default();
-
-    for combination in [
-        ((1, 0), (0, size / 2)),     // from left
-        ((-1, 0), (size, size / 2)), // from right
-        ((0, 1), (size / 2, 0)),     // from top
-        ((0, -1), (size / 2, size)), // from bottom
-    ]
-    .iter()
-    .combinations(2)
-    {
-        let [a, b] = combination.as_array().unwrap();
-
-        if let Some(path) = find_basic_path(&a.1, &b.1, room) {
-            let v = connections.entry(a.0).or_insert(vec![]);
-            v.push((reversve(&b.0), path));
-
-            let v = connections.entry(b.0).or_insert(vec![]);
-            v.push((reversve(&a.0), path));
-        }
-    }
-
-    connections
 }
 
 fn find_basic_path(start: &Point, end: &Point, grid: &Grid) -> Option<usize> {
@@ -236,6 +204,70 @@ fn assert_connection(start: &Point, direction: Point, room: &Grid, connections: 
     }
 }
 
+fn find_connections(room: &Grid) -> RoomConnections {
+    let size = (room.len() - 1) as isize;
+
+    // println!("\n--- {c} ---");
+    // println!("-- {size} --");
+    // render(room);
+
+    let mut connections = RoomConnections::default();
+
+    for combination in [
+        ((1, 0), (0, size / 2)),     // from left
+        ((-1, 0), (size, size / 2)), // from right
+        ((0, 1), (size / 2, 0)),     // from top
+        ((0, -1), (size / 2, size)), // from bottom
+    ]
+    .iter()
+    .combinations(2)
+    {
+        let [a, b] = combination.as_array().unwrap();
+
+        if let Some(path) = find_basic_path(&a.1, &b.1, room) {
+            let v = connections.entry(a.0).or_insert(vec![]);
+            v.push((reverse(&b.0), path));
+
+            let v = connections.entry(b.0).or_insert(vec![]);
+            v.push((reverse(&a.0), path));
+        }
+    }
+
+    connections
+}
+
+fn find_linked_connections(room: &Grid, connections: &Connections) -> RoomConnections {
+    let size = (room.len() - 1) as isize;
+
+    let mut room_connections = RoomConnections::default();
+
+    for combination in [
+        ((1, 0), (0, size / 2)),     // from left
+        ((-1, 0), (size, size / 2)), // from right
+        ((0, 1), (size / 2, 0)),     // from top
+        ((0, -1), (size / 2, size)), // from bottom
+    ]
+    .iter()
+    .combinations(2)
+    {
+        let [a, b] = combination.as_array().unwrap();
+        let rev = reverse(&a.0);
+        let start = add(&a.1, rev.0, rev.1);
+        dbg!(start);
+
+        println!("{a:?} - {b:?}");
+        if let Some(path) = find_linked_path(&start, a.0, &b.1, room, connections) {
+            let v = room_connections.entry(a.0).or_insert(vec![]);
+            v.push((reverse(&b.0), path));
+
+            let v = room_connections.entry(b.0).or_insert(vec![]);
+            v.push((reverse(&a.0), path));
+        }
+    }
+
+    room_connections
+}
+
 fn find_linked_path(
     start: &Point,
     direction: Point,
@@ -251,7 +283,10 @@ fn find_linked_path(
             return Some(cost);
         }
 
-        let c = get(&current, grid).unwrap();
+        let Some(c) = get(&current, grid) else {
+            continue;
+        };
+
         let connections = connections.get(&c).unwrap();
 
         let Some(connections) = connections.get(&direction) else {
@@ -330,5 +365,32 @@ mod tests {
         );
 
         assert_eq!(path, Some(40));
+    }
+
+    #[test]
+    fn test_find_linked_connections() {
+        let (recursive, mundane) = parse(&advent_of_code::template::read_file("examples", DAY));
+        // let scale = rooms.iter().next().unwrap().1.0.first().unwrap().len();
+
+        let connections: Connections = mundane
+            .iter()
+            .map(|(c, room)| (*c, find_connections(room)))
+            .collect();
+
+        for room in &connections {
+            assert_connections(recursive.get(room.0).unwrap(), &connections);
+        }
+
+        let room_connections = find_linked_connections(recursive.get(&'T').unwrap(), &connections);
+        dbg!(&room_connections);
+
+        let from_left = room_connections.get(&(1, 0)).unwrap();
+
+        let to_right = from_left
+            .iter()
+            .find(|path| path.0 == (1, 0))
+            .map(|path| path.1);
+
+        assert_eq!(to_right, Some(40));
     }
 }
