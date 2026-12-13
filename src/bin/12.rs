@@ -139,7 +139,7 @@ fn find_path(start: &Point, room: &Grid) {
 
 fn find_connections(c: char, rooms: &Rooms) {
     println!("\n--- {c} ---");
-    let room = expand(&rooms.get(&c).unwrap().0, rooms, 3);
+    let room = expand(&rooms.get(&c).unwrap().0, rooms, 2);
 
     let size = room.len() - 1;
     println!("-- {size} --");
